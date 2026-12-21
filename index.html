@@ -263,10 +263,10 @@
     { min: 75, label: '75–99%', dot: 'bg-lime-400', cell: 'border-lime-500/40 bg-lime-400/25 text-lime-950 dark:border-lime-400/40 dark:bg-lime-400/20 dark:text-lime-200', badge: 'text-lime-700 dark:text-lime-300', bar: 'bg-lime-500' },
     { min: 50, label: '50–74%', dot: 'bg-amber-400', cell: 'border-amber-400/50 bg-amber-300/30 text-amber-950 dark:border-amber-400/40 dark:bg-amber-400/20 dark:text-amber-200', badge: 'text-amber-700 dark:text-amber-300', bar: 'bg-amber-400' },
     { min: 25, label: '25–49%', dot: 'bg-orange-400', cell: 'border-orange-400/50 bg-orange-400/25 text-orange-950 dark:border-orange-400/40 dark:bg-orange-500/25 dark:text-orange-200', badge: 'text-orange-700 dark:text-orange-300', bar: 'bg-orange-500' },
-    { min: 1, label: '1–24%', dot: 'bg-rose-400', cell: 'border-rose-400/50 bg-rose-400/25 text-rose-950 dark:border-rose-400/40 dark:bg-rose-500/25 dark:text-rose-200', badge: 'text-rose-700 dark:text-rose-300', bar: 'bg-rose-500' },
+    { min: 0, label: '0–24%', dot: 'bg-rose-400', cell: 'border-rose-400/50 bg-rose-400/25 text-rose-950 dark:border-rose-400/40 dark:bg-rose-500/25 dark:text-rose-200', badge: 'text-rose-700 dark:text-rose-300', bar: 'bg-rose-500' },
   ];
   const NO_DATA = { cell: 'border-slate-200/80 bg-slate-50/70 text-slate-400 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-500', badge: 'text-slate-400 dark:text-slate-500', bar: 'bg-slate-300 dark:bg-slate-700' };
-  const isActiveZero = (hasData, pct) => !hasData || (pct ?? 0) <= 0;
+  const isActiveZero = (hasData) => !hasData;
   const styleFor = (hasData, pct) => (isActiveZero(hasData, pct) ? NO_DATA : STYLES.find((s) => pct >= s.min) || NO_DATA);
 
   const NOW = new Date();
@@ -545,7 +545,7 @@
     let tracked = 0, sum = 0, perfect = 0, bestM = null;
     for (let m = 0; m < 12; m++) {
       const ms = monthStats(state.year, m), st = styleFor(ms.tracked > 0, ms.avg);
-      const showAvg = ms.tracked > 0 && (ms.avg ?? 0) > 0;
+      const showAvg = ms.tracked > 0;
       tracked += ms.tracked; sum += ms.sum; perfect += ms.perfect;
       if (ms.avg !== null && (bestM === null || ms.avg > bestM.avg)) bestM = { m, avg: ms.avg };
       const isNow = state.year === NOW.getFullYear() && m === NOW.getMonth();
@@ -591,6 +591,7 @@
     $('dayDrawer').classList.add('translate-x-full'); $('dayDrawer').setAttribute('aria-hidden', 'true');
     setTimeout(() => $('dayDrawerBackdrop').classList.add('hidden'), 200);
     state.selected = null;
+    state.unlockedDays.clear(); // reverrouille le jour en quittant sa fenêtre
   }
 
   function renderDrawer() {
@@ -737,7 +738,8 @@
       excludedTaskIds,
       ...patch,
       completed: nextCompleted,
-      touched: true
+      // Seul un cochage, décochage ou retrait compte comme une saisie (pas un tri).
+      touched: Boolean(cur.touched || patch.completed !== undefined)
     };
     scheduleCloudSave(delay);
   }
