@@ -352,21 +352,31 @@
     return Boolean(log && (log.touched || (Array.isArray(log.completed) && log.completed.length) || (log.note && log.note.trim())));
   }
 
-  // Retourne la liste des tâches applicables à une journée :
-  // - Aujourd'hui : toujours reflète state.tasks (création et suppression immédiates)
-  // - Autre jour avec log : garde son tasksSnapshot figé (sauf si non présent)
-  // - Jour sans log : state.tasks
   function getDayTasks(key, log = state.logs[key]) {
-    if (key === todayKey()) {
-      return buildTasksSnapshot(state.tasks);
-    }
     if (log && Array.isArray(log.tasksSnapshot)) {
-      return log.tasksSnapshot.map((item) => ({
+      const snap = log.tasksSnapshot.map((item) => ({
         id: item.id,
         title: item.title || 'Tâche',
         category: item.category || 'Général',
         weight: Math.max(1, Math.min(5, Number(item.weight) || 1))
       }));
+      if (key === todayKey()) {
+        const excluded = new Set(log.excludedTaskIds || []);
+        const snapMap = new Map(snap.map((item) => [item.id, item]));
+        const merged = [];
+        state.tasks.forEach((t) => {
+          if (excluded.has(t.id)) return;
+          const prev = snapMap.get(t.id);
+          merged.push(prev ? { ...prev, title: t.title, category: t.category } : {
+            id: t.id,
+            title: t.title,
+            category: t.category,
+            weight: Math.max(1, Math.min(5, Number(t.weight) || 1))
+          });
+        });
+        return merged;
+      }
+      return snap;
     }
     return buildTasksSnapshot(state.tasks);
   }
@@ -595,10 +605,19 @@
       const sec = document.createElement('div');
       sec.innerHTML = `<div class="mb-2"><span class="rounded-md px-2 py-0.5 text-[11px] font-semibold" style="${catBadgeStyle(cat)}">${esc(cat)}</span></div><div class="space-y-2"></div>`;
       tasks.forEach((t) => {
-        const on = set.has(t.id), row = document.createElement('label');
-        row.className = `flex items-center justify-between gap-3 rounded-xl border p-3.5 transition ${editable ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'} ${on ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-200 dark:border-slate-800'}`;
-        row.innerHTML = `<div class="flex items-center gap-3"><input type="checkbox" ${on ? 'checked' : ''} ${editable ? '' : 'disabled'} class="h-5 w-5 rounded-md accent-emerald-600" /><span class="text-sm font-medium ${on ? 'line-through opacity-75' : ''}">${esc(t.title)}</span></div><span class="shrink-0 rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold dark:bg-slate-800">+${t.weight} pts • ${difficultyLabel(t.weight)}</span>`;
-        row.querySelector('input').addEventListener('change', (e) => toggleTask(key, t.id, e.target.checked));
+        const on = set.has(t.id), row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-2 rounded-xl border p-3.5 transition ${on ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-200 dark:border-slate-800'}`;
+        row.innerHTML = `
+          <label class="flex min-w-0 flex-1 items-center gap-3 ${editable ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'}">
+            <input type="checkbox" ${on ? 'checked' : ''} ${editable ? '' : 'disabled'} class="h-5 w-5 shrink-0 rounded-md accent-emerald-600" />
+            <span class="truncate text-sm font-medium ${on ? 'line-through opacity-75' : ''}">${esc(t.title)}</span>
+          </label>
+          <div class="flex shrink-0 items-center gap-2">
+            <span class="rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold dark:bg-slate-800">+${t.weight} pts • ${difficultyLabel(t.weight)}</span>
+            <button type="button" data-remove-day-task title="Retirer cette tâche de la journée" aria-label="Retirer ${esc(t.title)} de la journée" ${editable ? '' : 'disabled'} class="flex h-7 w-7 items-center justify-center rounded-lg border border-rose-200 text-xs font-bold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/50">✕</button>
+          </div>`;
+        row.querySelector('input[type="checkbox"]').addEventListener('change', (e) => toggleTask(key, t.id, e.target.checked));
+        row.querySelector('[data-remove-day-task]').addEventListener('click', () => removeTaskFromDay(key, t.id));
         sec.lastElementChild.appendChild(row);
       });
       list.appendChild(sec);
@@ -613,20 +632,23 @@
   function setLog(key, patch, delay = 250) {
     if (!state.user || !isDayEditable(key)) return;
     const cur = state.logs[key] || { completed: [], note: '' };
-    const tasksSnapshot = getDayTasks(key, cur);
+    const tasksSnapshot = patch.tasksSnapshot !== undefined ? patch.tasksSnapshot : getDayTasks(key, cur);
     const validIds = new Set(tasksSnapshot.map((item) => item.id));
     const rawCompleted = patch.completed !== undefined ? patch.completed : (cur.completed || []);
     const nextCompleted = rawCompleted.filter((id) => validIds.has(id));
+    const excludedTaskIds = patch.excludedTaskIds !== undefined ? patch.excludedTaskIds : (cur.excludedTaskIds || []);
     state.logs[key] = {
       completed: nextCompleted,
       note: cur.note || '',
       tasksSnapshot,
+      excludedTaskIds,
       ...patch,
       completed: nextCompleted,
       touched: true
     };
     scheduleCloudSave(delay);
   }
+
   function toggleTask(key, id, on) {
     if (!isDayEditable(key)) return;
     const set = new Set(state.logs[key]?.completed || []);
@@ -634,13 +656,28 @@
     setLog(key, { completed: [...set] }); renderDrawer(); render();
   }
 
-  // Synchronise uniquement la journée en cours lors d'un ajout/suppression/modification de tâche.
-  // Les journées passées gardent leur instantané figé pour ne pas altérer l'historique.
+  function removeTaskFromDay(key, taskId) {
+    if (!isDayEditable(key)) return;
+    const cur = state.logs[key] || { completed: [], note: '' };
+    const nextSnap = getDayTasks(key, cur).filter((item) => item.id !== taskId);
+    const nextCompleted = (cur.completed || []).filter((id) => id !== taskId);
+    const excluded = new Set(cur.excludedTaskIds || []);
+    if (key === todayKey()) excluded.add(taskId);
+    setLog(key, {
+      tasksSnapshot: nextSnap,
+      completed: nextCompleted,
+      excludedTaskIds: [...excluded]
+    });
+    renderDrawer();
+    render();
+    toast('Tâche retirée de la journée');
+  }
+
   function syncTodayOnTaskChange() {
     const today = todayKey();
     const log = state.logs[today];
     if (!log || !hasRecordedLog(log)) return;
-    const nextSnap = buildTasksSnapshot(state.tasks);
+    const nextSnap = getDayTasks(today, log);
     const allowedIds = new Set(nextSnap.map((item) => item.id));
     const nextCompleted = (log.completed || []).filter((id) => allowedIds.has(id));
     state.logs[today] = {
