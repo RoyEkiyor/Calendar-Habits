@@ -89,11 +89,10 @@
 
   <!-- Vue mensuelle -->
   <div id="monthView">
-    <section class="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <section class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
       <div class="card"><div class="kpi-l">Moyenne mensuelle</div><div id="kpiAvg" class="kpi-v">—</div><div id="kpiTracked" class="kpi-s"></div></div>
       <div class="card"><div class="kpi-l">Jours à 100%</div><div id="kpiPerfect" class="kpi-v text-emerald-600 dark:text-emerald-400">0</div><div class="kpi-s">Validation complète</div></div>
       <div class="card"><div class="kpi-l">Meilleure série</div><div id="kpiStreak" class="kpi-v">0 j</div><div class="kpi-s">Jours consécutifs &gt; 0%</div></div>
-      <div class="card"><div class="kpi-l">Points du mois</div><div id="kpiPoints" class="kpi-v">0</div><div id="kpiWeight" class="kpi-s"></div></div>
     </section>
     <main class="card sm:p-5">
       <div class="mb-2 grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 sm:gap-2.5">
@@ -109,11 +108,10 @@
 
   <!-- Vue annuelle -->
   <div id="yearView" class="hidden">
-    <section class="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <section class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
       <div class="card"><div class="kpi-l">Moyenne annuelle</div><div id="yAvg" class="kpi-v">—</div><div id="yTracked" class="kpi-s"></div></div>
       <div class="card"><div class="kpi-l">Jours à 100%</div><div id="yPerfect" class="kpi-v text-emerald-600 dark:text-emerald-400">0</div><div class="kpi-s">Sur l'année</div></div>
       <div class="card"><div class="kpi-l">Meilleur mois</div><div id="yBest" class="kpi-v capitalize">—</div><div id="yBestPct" class="kpi-s"></div></div>
-      <div class="card"><div class="kpi-l">Points de l'année</div><div id="yPoints" class="kpi-v">0</div><div class="kpi-s">Cumul des tâches validées</div></div>
     </section>
     <main class="card sm:p-5">
       <div id="yearGrid" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"></div>
@@ -145,7 +143,10 @@
   </div>
   <div id="drawerTaskList" class="custom-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4"></div>
   <div class="border-t border-slate-200 bg-slate-50/70 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900/80">
-    <label for="drawerNoteInput" class="kpi-l mb-1.5 block">Note de la journée (optionnel)</label>
+    <div class="mb-1.5 flex items-center justify-between gap-2">
+      <label for="drawerNoteInput" class="kpi-l block">Note de la journée (optionnel)</label>
+      <button id="toggleDayLockBtn" type="button" class="hidden rounded-lg border border-amber-300/70 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-500/25 dark:border-amber-500/40 dark:text-amber-300">Déverrouiller</button>
+    </div>
     <textarea id="drawerNoteInput" rows="2" placeholder="Ressenti, victoire du jour, ajustement..." class="inp w-full resize-none"></textarea>
   </div>
 </aside>
@@ -156,23 +157,19 @@
     <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
       <div>
         <h2 class="text-base font-bold">Gérer les tâches &amp; catégories</h2>
-        <p class="text-xs text-slate-500 dark:text-slate-400">Chaque tâche pèse dans le % quotidien selon sa rareté (1 à 5 pts)</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Chaque tâche pèse dans le % du jour selon sa difficulté (1 à 5 pts)</p>
       </div>
       <button id="closeManagerBtn" type="button" class="h-9 w-9 rounded-xl text-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
     </div>
 
-    <!-- Catégories + couleur & intensité -->
+    <!-- Catégories + couleur -->
     <div class="border-b border-slate-200 p-4 dark:border-slate-800">
-      <div class="kpi-l mb-2">Catégories (cercle de couleur &amp; intensité)</div>
+      <div class="kpi-l mb-2">Catégories</div>
       <div id="catChips" class="mb-3 flex flex-wrap gap-2"></div>
       <form id="catForm" class="flex flex-wrap items-center gap-2">
         <input id="catInput" type="text" maxlength="24" required placeholder="Nouvelle catégorie…" class="inp min-w-[160px] flex-1" />
         <label class="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800" title="Couleur">
           <input id="catColorInput" type="color" value="#10b981" class="color-circle" />
-        </label>
-        <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400" title="Intensité">
-          <span>Int.</span>
-          <input id="catIntensityInput" type="range" min="15" max="100" value="35" class="w-16 accent-emerald-600" />
         </label>
         <button type="submit" class="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white dark:bg-emerald-500 dark:text-slate-950">Ajouter</button>
       </form>
@@ -184,11 +181,11 @@
       <input id="taskTitleInput" type="text" required placeholder="Ex. Étirements 15 min..." class="inp sm:col-span-4" />
       <select id="taskCategoryInput" class="inp sm:col-span-3"></select>
       <select id="taskWeightInput" class="inp font-semibold sm:col-span-3">
-        <option value="1">1 — Commun</option>
-        <option value="2">2 — Peu commun</option>
-        <option value="3" selected>3 — Rare</option>
-        <option value="4">4 — Épique</option>
-        <option value="5">5 — Légendaire</option>
+        <option value="1">1 — Très facile</option>
+        <option value="2">2 — Facile</option>
+        <option value="3" selected>3 — Moyen</option>
+        <option value="4">4 — Difficile</option>
+        <option value="5">5 — Extrême</option>
       </select>
       <div class="flex gap-1.5 sm:col-span-2">
         <button type="submit" id="saveTaskBtn" class="flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Ajouter</button>
@@ -243,14 +240,14 @@
   const K_THEME = 'habit_cal_theme_v1';
   const $ = (id) => document.getElementById(id);
 
-  const RARITY_LABELS = {
-    1: 'Commun',
-    2: 'Peu commun',
-    3: 'Rare',
-    4: 'Épique',
-    5: 'Légendaire'
+  const DIFFICULTY_LABELS = {
+    1: 'Très facile',
+    2: 'Facile',
+    3: 'Moyen',
+    4: 'Difficile',
+    5: 'Extrême'
   };
-  const rarityLabel = (w) => RARITY_LABELS[Number(w)] || 'Custom';
+  const difficultyLabel = (w) => DIFFICULTY_LABELS[Number(w)] || 'Moyen';
 
   const DEFAULT_HEX = ['#0ea5e9', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#6366f1', '#14b8a6', '#f97316'];
 
@@ -271,9 +268,10 @@
     month: NOW.getMonth(),
     view: 'month',
     selected: null,
+    unlockedDays: new Set(),
     tasks: [],
     cats: [],
-    catColors: {}, // { "Sport": { hex: "#10b981", intensity: 35 } }
+    catColors: {},
     logs: {},
     user: null
   };
@@ -281,6 +279,7 @@
   const pad2 = (n) => String(n).padStart(2, '0');
   const dkey = (y, m, d) => `${y}-${pad2(m + 1)}-${pad2(d)}`;
   const todayKey = () => dkey(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
+  const isDayEditable = (key) => key === todayKey() || state.unlockedDays.has(key);
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const frDate = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); };
   const monthName = (y, m, opts) => new Date(y, m, 1).toLocaleDateString('fr-FR', opts);
@@ -292,16 +291,25 @@
     const b = parseInt(clean.slice(4, 6), 16) || 129;
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   }
+  function computeAutoIntensity(hex) {
+    const clean = (hex || '#10b981').replace('#', '');
+    const r = (parseInt(clean.slice(0, 2), 16) || 16) / 255;
+    const g = (parseInt(clean.slice(2, 4), 16) || 185) / 255;
+    const b = (parseInt(clean.slice(4, 6), 16) || 129) / 255;
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return lum > 0.75 ? 0.45 : 0.28;
+  }
   function getCatColor(cat) {
     if (state.catColors[cat]?.hex) return state.catColors[cat];
     const idx = Math.max(0, state.cats.indexOf(cat)) % DEFAULT_HEX.length;
-    return { hex: DEFAULT_HEX[idx], intensity: 35 };
+    const hex = DEFAULT_HEX[idx];
+    return { hex, intensity: computeAutoIntensity(hex) };
   }
   function catBadgeStyle(cat) {
     const { hex, intensity } = getCatColor(cat);
-    const alpha = Math.max(0.12, Math.min(1, Number(intensity || 35) / 100));
+    const alpha = Math.max(0.18, Math.min(0.85, Number(intensity ?? computeAutoIntensity(hex))));
     const dark = document.documentElement.classList.contains('dark');
-    const textColor = alpha > 0.62 ? '#ffffff' : (dark ? '#f1f5f9' : '#0f172a');
+    const textColor = dark ? '#f1f5f9' : '#0f172a';
     return `background-color:${hexToRgba(hex, alpha)}; color:${textColor}; border:1px solid ${hexToRgba(hex, Math.min(1, alpha + 0.25))};`;
   }
 
@@ -325,9 +333,14 @@
     state.cats = [];
     state.catColors = {};
     state.logs = {};
+    state.unlockedDays.clear();
     closeDrawer();
     closeManager();
     render();
+  }
+
+  function buildTasksSnapshot() {
+    return state.tasks.map((t) => ({ id: t.id, weight: Math.max(1, Math.min(5, Number(t.weight) || 1)) }));
   }
 
   // ---------- Firestore (uniquement connecté) ----------
@@ -397,29 +410,40 @@
     if (sync && state.user) scheduleCloudSave(250);
   }
 
-  // ---------- Calculs ----------
-  const activeTasks = () => state.tasks.filter((t) => t.active);
-  const totalWeight = () => activeTasks().reduce((a, t) => a + Number(t.weight || 0), 0);
+  // ---------- Calculs (instantané figé par journée) ----------
+  const totalWeight = () => state.tasks.reduce((a, t) => a + Number(t.weight || 0), 0);
 
   function dayStats(key) {
     if (!state.user) return { hasData: false, pct: null, earned: 0, total: 0, done: 0, count: 0 };
-    const act = activeTasks(), total = totalWeight(), log = state.logs[key];
-    if (!log || (!log.touched && !(log.completed || []).length && !log.note)) return { hasData: false, pct: null, earned: 0, total, done: 0, count: act.length };
+    const log = state.logs[key];
+    if (!log || (!log.touched && !(log.completed || []).length && !log.note)) {
+      return { hasData: false, pct: null, earned: 0, total: totalWeight(), done: 0, count: state.tasks.length };
+    }
+    const snap = Array.isArray(log.tasksSnapshot) && log.tasksSnapshot.length ? log.tasksSnapshot : buildTasksSnapshot();
+    const weightMap = new Map(snap.map((item) => [item.id, Number(item.weight || 0)]));
+    const total = snap.reduce((a, item) => a + Number(item.weight || 0), 0);
     const set = new Set(log.completed || []);
-    const done = act.filter((t) => set.has(t.id));
-    const earned = done.reduce((a, t) => a + Number(t.weight || 0), 0);
-    return { hasData: true, pct: total > 0 ? Math.round((earned / total) * 100) : 0, earned, total, done: done.length, count: act.length };
+    const validDone = [...set].filter((id) => weightMap.has(id));
+    const earned = validDone.reduce((a, id) => a + (weightMap.get(id) || 0), 0);
+    return {
+      hasData: true,
+      pct: total > 0 ? Math.round((earned / total) * 100) : 0,
+      earned,
+      total,
+      done: validDone.length,
+      count: snap.length
+    };
   }
 
   function monthStats(y, m) {
     const n = new Date(y, m + 1, 0).getDate();
-    let tracked = 0, sum = 0, perfect = 0, points = 0, best = 0, cur = 0;
+    let tracked = 0, sum = 0, perfect = 0, best = 0, cur = 0;
     for (let d = 1; d <= n; d++) {
       const s = dayStats(dkey(y, m, d));
-      if (s.hasData) { tracked++; sum += s.pct; points += s.earned; if (s.pct === 100) perfect++; }
+      if (s.hasData) { tracked++; sum += s.pct; if (s.pct === 100) perfect++; }
       if (s.hasData && s.pct > 0) { cur++; best = Math.max(best, cur); } else cur = 0;
     }
-    return { tracked, sum, avg: tracked ? Math.round(sum / tracked) : null, perfect, points, best };
+    return { tracked, sum, avg: tracked ? Math.round(sum / tracked) : null, perfect, best };
   }
 
   // ---------- Rendu ----------
@@ -448,17 +472,15 @@
     $('kpiTracked').textContent = `${ms.tracked} jour${ms.tracked > 1 ? 's' : ''} suivi${ms.tracked > 1 ? 's' : ''}`;
     $('kpiPerfect').textContent = ms.perfect;
     $('kpiStreak').textContent = ms.best + ' j';
-    $('kpiPoints').textContent = ms.points;
-    $('kpiWeight').textContent = `Barème actif : ${totalWeight()} pts/j`;
   }
 
   function renderYear() {
     const grid = $('yearGrid'); grid.innerHTML = '';
-    let tracked = 0, sum = 0, perfect = 0, points = 0, bestM = null;
+    let tracked = 0, sum = 0, perfect = 0, bestM = null;
     for (let m = 0; m < 12; m++) {
       const ms = monthStats(state.year, m), st = styleFor(ms.tracked > 0, ms.avg);
       const showAvg = ms.tracked > 0 && (ms.avg ?? 0) > 0;
-      tracked += ms.tracked; sum += ms.sum; perfect += ms.perfect; points += ms.points;
+      tracked += ms.tracked; sum += ms.sum; perfect += ms.perfect;
       if (ms.avg !== null && (bestM === null || ms.avg > bestM.avg)) bestM = { m, avg: ms.avg };
       const isNow = state.year === NOW.getFullYear() && m === NOW.getMonth();
       const btn = document.createElement('button');
@@ -475,7 +497,6 @@
     $('yAvg').textContent = tracked ? Math.round(sum / tracked) + '%' : '—';
     $('yTracked').textContent = `${tracked} jour${tracked > 1 ? 's' : ''} suivi${tracked > 1 ? 's' : ''}`;
     $('yPerfect').textContent = perfect;
-    $('yPoints').textContent = points;
     $('yBest').textContent = bestM ? monthName(state.year, bestM.m, { month: 'long' }) : '—';
     $('yBestPct').textContent = bestM ? `Moyenne de ${bestM.avg}%` : 'Aucune donnée';
   }
@@ -508,9 +529,21 @@
 
   function renderDrawer() {
     const key = state.selected; if (!key) return;
-    const log = state.logs[key] || { completed: [], note: '' }, set = new Set(log.completed || []);
+    const log = state.logs[key] || { completed: [], note: '' };
+    const isToday = key === todayKey();
+    const editable = isDayEditable(key);
+    const snapIds = Array.isArray(log.tasksSnapshot) && log.tasksSnapshot.length
+      ? new Set(log.tasksSnapshot.map((x) => x.id))
+      : null;
+
+    const displayedTasks = (snapIds && !editable)
+      ? state.tasks.filter((t) => snapIds.has(t.id))
+      : state.tasks;
+
+    const set = new Set(log.completed || []);
     const s = dayStats(key), st = styleFor(s.hasData, s.pct);
     const showPct = !isActiveZero(s.hasData, s.pct);
+
     $('drawerDateTitle').textContent = frDate(key);
     $('drawerPctBadge').textContent = showPct ? s.pct + '%' : 'Non saisi';
     $('drawerPctBadge').className = `rounded-full border px-2.5 py-0.5 text-xs font-bold ${st.cell}`;
@@ -519,32 +552,57 @@
     $('drawerProgressBar').style.width = (showPct ? s.pct : 0) + '%';
     $('drawerProgressBar').className = `h-full transition-all duration-300 ${st.bar}`;
 
+    $('checkAllBtn').disabled = !editable;
+    $('uncheckAllBtn').disabled = !editable;
+    $('checkAllBtn').classList.toggle('opacity-40', !editable);
+    $('uncheckAllBtn').classList.toggle('opacity-40', !editable);
+
+    const lockBtn = $('toggleDayLockBtn');
+    lockBtn.classList.toggle('hidden', isToday);
+    lockBtn.textContent = editable ? 'Verrouiller' : 'Déverrouiller';
+
     const list = $('drawerTaskList'); list.innerHTML = '';
-    const act = activeTasks();
-    if (!act.length) { list.innerHTML = '<p class="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700">Aucune tâche active. Cliquez sur « Gérer les tâches » pour en ajouter.</p>'; }
-    state.cats.concat([...new Set(act.map((t) => t.category))].filter((c) => !state.cats.includes(c))).forEach((cat) => {
-      const tasks = act.filter((t) => t.category === cat); if (!tasks.length) return;
+    if (!displayedTasks.length) {
+      list.innerHTML = '<p class="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700">Aucune tâche. Cliquez sur « Gérer les tâches » pour en ajouter.</p>';
+    }
+    const catsOrder = state.cats.concat([...new Set(displayedTasks.map((t) => t.category))].filter((c) => !state.cats.includes(c)));
+    catsOrder.forEach((cat) => {
+      const tasks = displayedTasks.filter((t) => t.category === cat); if (!tasks.length) return;
       const sec = document.createElement('div');
       sec.innerHTML = `<div class="mb-2"><span class="rounded-md px-2 py-0.5 text-[11px] font-semibold" style="${catBadgeStyle(cat)}">${esc(cat)}</span></div><div class="space-y-2"></div>`;
       tasks.forEach((t) => {
         const on = set.has(t.id), row = document.createElement('label');
-        row.className = `flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 transition ${on ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700'}`;
-        row.innerHTML = `<div class="flex items-center gap-3"><input type="checkbox" ${on ? 'checked' : ''} class="h-5 w-5 rounded-md accent-emerald-600" /><span class="text-sm font-medium ${on ? 'line-through opacity-75' : ''}">${esc(t.title)}</span></div><span class="shrink-0 rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold dark:bg-slate-800">+${t.weight} pts • ${rarityLabel(t.weight)}</span>`;
+        row.className = `flex items-center justify-between gap-3 rounded-xl border p-3.5 transition ${editable ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'} ${on ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-200 dark:border-slate-800'}`;
+        row.innerHTML = `<div class="flex items-center gap-3"><input type="checkbox" ${on ? 'checked' : ''} ${editable ? '' : 'disabled'} class="h-5 w-5 rounded-md accent-emerald-600" /><span class="text-sm font-medium ${on ? 'line-through opacity-75' : ''}">${esc(t.title)}</span></div><span class="shrink-0 rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold dark:bg-slate-800">+${t.weight} pts • ${difficultyLabel(t.weight)}</span>`;
         row.querySelector('input').addEventListener('change', (e) => toggleTask(key, t.id, e.target.checked));
         sec.lastElementChild.appendChild(row);
       });
       list.appendChild(sec);
     });
-    $('drawerNoteInput').value = log.note || '';
+
+    const noteEl = $('drawerNoteInput');
+    noteEl.value = log.note || '';
+    noteEl.disabled = !editable;
+    noteEl.classList.toggle('opacity-70', !editable);
   }
 
   function setLog(key, patch, delay = 250) {
-    if (!state.user) return;
+    if (!state.user || !isDayEditable(key)) return;
     const cur = state.logs[key] || { completed: [], note: '' };
-    state.logs[key] = { completed: cur.completed || [], note: cur.note || '', ...patch, touched: true };
+    const tasksSnapshot = Array.isArray(cur.tasksSnapshot) && cur.tasksSnapshot.length
+      ? cur.tasksSnapshot
+      : buildTasksSnapshot();
+    state.logs[key] = {
+      completed: cur.completed || [],
+      note: cur.note || '',
+      tasksSnapshot,
+      ...patch,
+      touched: true
+    };
     scheduleCloudSave(delay);
   }
   function toggleTask(key, id, on) {
+    if (!isDayEditable(key)) return;
     const set = new Set(state.logs[key]?.completed || []);
     on ? set.add(id) : set.delete(id);
     setLog(key, { completed: [...set] }); renderDrawer(); render();
@@ -563,26 +621,23 @@
     state.cats.forEach((c) => {
       const cfg = getCatColor(c);
       const chip = document.createElement('div');
-      chip.className = 'inline-flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-800/70';
+      chip.className = 'inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-800/70';
       chip.innerHTML = `
         <span class="rounded-md px-2 py-0.5 text-xs font-semibold" style="${catBadgeStyle(c)}">${esc(c)}</span>
         <input type="color" value="${esc(cfg.hex)}" class="color-circle" title="Changer la couleur" />
-        <input type="range" min="15" max="100" value="${Number(cfg.intensity || 35)}" class="w-14 accent-emerald-600" title="Intensité de la couleur" />
         <button type="button" aria-label="Supprimer ${esc(c)}" class="text-xs opacity-60 hover:opacity-100">✕</button>`;
 
       const colorInp = chip.querySelector('input[type="color"]');
-      const rangeInp = chip.querySelector('input[type="range"]');
       const badge = chip.querySelector('span');
 
-      const updateColor = () => {
-        state.catColors[c] = { hex: colorInp.value, intensity: Number(rangeInp.value) };
+      colorInp.addEventListener('input', () => {
+        const hex = colorInp.value;
+        state.catColors[c] = { hex, intensity: computeAutoIntensity(hex) };
         badge.setAttribute('style', catBadgeStyle(c));
         renderManagerList();
         if (state.selected) renderDrawer();
         scheduleCloudSave(350);
-      };
-      colorInp.addEventListener('input', updateColor);
-      rangeInp.addEventListener('input', updateColor);
+      });
 
       chip.querySelector('button').addEventListener('click', () => {
         const used = state.tasks.filter((t) => t.category === c).length;
@@ -601,18 +656,19 @@
     if (!state.tasks.length) { list.innerHTML = '<p class="py-6 text-center text-sm text-slate-400">Aucune tâche configurée.</p>'; return; }
     state.tasks.forEach((t) => {
       const row = document.createElement('div');
-      row.className = `flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800 ${t.active ? '' : 'opacity-60'}`;
+      row.className = 'flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800';
       row.innerHTML = `
-        <div class="flex min-w-0 items-center gap-2.5">
-          <button type="button" data-a="toggle" title="Activer / Désactiver" class="h-5 w-9 shrink-0 rounded-full p-0.5 transition ${t.active ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}"><span class="block h-4 w-4 rounded-full bg-white transition-transform ${t.active ? 'translate-x-4' : ''}"></span></button>
-          <div class="min-w-0"><div class="truncate text-sm font-semibold">${esc(t.title)}</div>
-          <div class="mt-0.5 flex flex-wrap items-center gap-2"><span class="rounded px-1.5 py-0.5 text-[10px] font-semibold" style="${catBadgeStyle(t.category)}">${esc(t.category)}</span><span class="text-xs font-bold text-slate-500">${t.weight} pts • ${rarityLabel(t.weight)}</span></div></div>
+        <div class="min-w-0">
+          <div class="truncate text-sm font-semibold">${esc(t.title)}</div>
+          <div class="mt-0.5 flex flex-wrap items-center gap-2">
+            <span class="rounded px-1.5 py-0.5 text-[10px] font-semibold" style="${catBadgeStyle(t.category)}">${esc(t.category)}</span>
+            <span class="text-xs font-bold text-slate-500">${t.weight} pts • ${difficultyLabel(t.weight)}</span>
+          </div>
         </div>
         <div class="flex gap-1.5">
           <button type="button" data-a="edit" class="btn !px-2.5 !py-1">Modifier</button>
           <button type="button" data-a="del" class="rounded-xl border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/50">Supprimer</button>
         </div>`;
-      row.querySelector('[data-a=toggle]').addEventListener('click', () => { t.active = !t.active; scheduleCloudSave(250); refreshManager(); });
       row.querySelector('[data-a=edit]').addEventListener('click', () => {
         $('editTaskId').value = t.id; $('taskTitleInput').value = t.title; $('taskCategoryInput').value = t.category;
         $('taskWeightInput').value = String(Math.max(1, Math.min(5, Number(t.weight) || 1)));
@@ -659,9 +715,33 @@
 
     $('closeDrawerBtn').addEventListener('click', closeDrawer);
     $('dayDrawerBackdrop').addEventListener('click', closeDrawer);
-    $('checkAllBtn').addEventListener('click', () => { if (!state.selected) return; setLog(state.selected, { completed: activeTasks().map((t) => t.id) }); renderDrawer(); render(); });
-    $('uncheckAllBtn').addEventListener('click', () => { if (!state.selected) return; setLog(state.selected, { completed: [] }); renderDrawer(); render(); });
-    $('drawerNoteInput').addEventListener('input', (e) => { if (!state.selected) return; setLog(state.selected, { note: e.target.value }, 800); render(); });
+    $('toggleDayLockBtn').addEventListener('click', () => {
+      if (!state.selected || state.selected === todayKey()) return;
+      if (state.unlockedDays.has(state.selected)) {
+        state.unlockedDays.delete(state.selected);
+        toast('Journée verrouillée');
+      } else {
+        state.unlockedDays.add(state.selected);
+        toast('Journée déverrouillée pour modification');
+      }
+      renderDrawer();
+    });
+    $('checkAllBtn').addEventListener('click', () => {
+      if (!state.selected || !isDayEditable(state.selected)) return;
+      const log = state.logs[state.selected];
+      const ids = (Array.isArray(log?.tasksSnapshot) && log.tasksSnapshot.length)
+        ? log.tasksSnapshot.map((x) => x.id)
+        : state.tasks.map((t) => t.id);
+      setLog(state.selected, { completed: ids }); renderDrawer(); render();
+    });
+    $('uncheckAllBtn').addEventListener('click', () => {
+      if (!state.selected || !isDayEditable(state.selected)) return;
+      setLog(state.selected, { completed: [] }); renderDrawer(); render();
+    });
+    $('drawerNoteInput').addEventListener('input', (e) => {
+      if (!state.selected || !isDayEditable(state.selected)) return;
+      setLog(state.selected, { note: e.target.value }, 800); render();
+    });
 
     $('openManagerBtn').addEventListener('click', openManager);
     $('closeManagerBtn').addEventListener('click', closeManager);
@@ -673,8 +753,9 @@
       const name = $('catInput').value.trim().replace(/\s+/g, ' ');
       if (!name) return;
       if (state.cats.some((c) => c.toLowerCase() === name.toLowerCase())) return toast('Cette catégorie existe déjà');
+      const hex = $('catColorInput').value || '#10b981';
       state.cats.push(name);
-      state.catColors[name] = { hex: $('catColorInput').value || '#10b981', intensity: Number($('catIntensityInput').value || 35) };
+      state.catColors[name] = { hex, intensity: computeAutoIntensity(hex) };
       $('catInput').value = '';
       scheduleCloudSave(250);
       refreshManager(); $('taskCategoryInput').value = name; toast('Catégorie ajoutée');
