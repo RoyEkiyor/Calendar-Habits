@@ -138,9 +138,12 @@
     <div class="flex gap-2">
       <button id="checkAllBtn" type="button" class="rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Tout cocher</button>
       <button id="uncheckAllBtn" type="button" class="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Tout décocher</button>
+      <button id="showRemovedTasksBtn" type="button" class="btn !py-1.5">Tâches retirées</button>
+      <button id="sortDayTasksBtn" type="button" class="btn !py-1.5">Trier A → Z</button>
     </div>
     <span id="drawerCountLabel" class="text-xs text-slate-400"></span>
   </div>
+  <div id="removedTasksPanel" class="hidden border-b border-slate-100 bg-slate-50/70 px-5 py-3 dark:border-slate-800 dark:bg-slate-950/30"></div>
   <div id="drawerTaskList" class="custom-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4"></div>
   <div class="border-t border-slate-200 bg-slate-50/70 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900/80">
     <div class="mb-1.5 flex items-center justify-between gap-2">
@@ -193,6 +196,10 @@
       </div>
     </form>
 
+    <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 dark:border-slate-800">
+      <span class="text-[11px] text-slate-500 dark:text-slate-400">Ordre des tâches</span>
+      <button id="sortManagerTasksBtn" type="button" class="btn !py-1.5">Trier catégorie + tâche A → Z</button>
+    </div>
     <div id="managerTaskList" class="custom-scroll flex-1 space-y-2 overflow-y-auto p-4"></div>
 
     <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 dark:border-slate-800 dark:bg-slate-900/80">
@@ -362,23 +369,40 @@
       }));
       if (key === todayKey()) {
         const excluded = new Set(log.excludedTaskIds || []);
-        const snapMap = new Map(snap.map((item) => [item.id, item]));
+        const currentById = new Map(state.tasks.map((t) => [t.id, t]));
         const merged = [];
+        const seen = new Set();
+        // Keep the day's custom order, while applying current task edits.
+        snap.forEach((prev) => {
+          const current = currentById.get(prev.id);
+          if (!current || excluded.has(prev.id)) return;
+          merged.push({ ...prev, title: current.title, category: current.category, weight: Math.max(1, Math.min(5, Number(current.weight) || 1)) });
+          seen.add(prev.id);
+        });
         state.tasks.forEach((t) => {
-          if (excluded.has(t.id)) return;
-          const prev = snapMap.get(t.id);
-          merged.push(prev ? { ...prev, title: t.title, category: t.category } : {
-            id: t.id,
-            title: t.title,
-            category: t.category,
-            weight: Math.max(1, Math.min(5, Number(t.weight) || 1))
-          });
+          if (seen.has(t.id) || excluded.has(t.id)) return;
+          merged.push({ id: t.id, title: t.title, category: t.category, weight: Math.max(1, Math.min(5, Number(t.weight) || 1)) });
         });
         return merged;
       }
       return snap;
     }
     return buildTasksSnapshot(state.tasks);
+  }
+
+  function sortTasksByCategoryAndTitle(tasks) {
+    return [...tasks].sort((a, b) =>
+      String(a.category || '').localeCompare(String(b.category || ''), 'fr', { sensitivity: 'base' }) ||
+      String(a.title || '').localeCompare(String(b.title || ''), 'fr', { sensitivity: 'base' })
+    );
+  }
+
+  function moveItem(items, index, direction) {
+    const target = index + direction;
+    if (target < 0 || target >= items.length) return items;
+    const next = [...items];
+    [next[index], next[target]] = [next[target], next[index]];
+    return next;
   }
 
   // ---------- Firestore (uniquement connecté) ----------
@@ -483,7 +507,9 @@
       if (s.hasData) { tracked++; sum += s.pct; if (s.pct === 100) perfect++; }
       if (s.hasData && s.pct > 0) { cur++; best = Math.max(best, cur); } else cur = 0;
     }
-    return { tracked, sum, avg: tracked ? Math.round(sum / tracked) : null, perfect, best };
+    // La moyenne mensuelle répartit le total sur tous les jours du mois,
+    // y compris les jours non suivis (comptés comme 0 %).
+    return { tracked, sum, avg: tracked ? Math.round(sum / n) : null, perfect, best };
   }
 
   // ---------- Rendu ----------
@@ -599,7 +625,7 @@
     if (!displayedTasks.length) {
       list.innerHTML = '<p class="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700">Aucune tâche dans cette journée. Cliquez sur « Gérer les tâches » pour en ajouter.</p>';
     }
-    const catsOrder = state.cats.concat([...new Set(displayedTasks.map((t) => t.category))].filter((c) => !state.cats.includes(c)));
+    const catsOrder = [...new Set(displayedTasks.map((t) => t.category))];
     catsOrder.forEach((cat) => {
       const tasks = displayedTasks.filter((t) => t.category === cat); if (!tasks.length) return;
       const sec = document.createElement('div');
@@ -612,21 +638,88 @@
             <input type="checkbox" ${on ? 'checked' : ''} ${editable ? '' : 'disabled'} class="h-5 w-5 shrink-0 rounded-md accent-emerald-600" />
             <span class="truncate text-sm font-medium ${on ? 'line-through opacity-75' : ''}">${esc(t.title)}</span>
           </label>
-          <div class="flex shrink-0 items-center gap-2">
+          <div class="flex shrink-0 items-center gap-1.5">
             <span class="rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold dark:bg-slate-800">+${t.weight} pts • ${difficultyLabel(t.weight)}</span>
+            <button type="button" data-move-up title="Monter" aria-label="Monter ${esc(t.title)}" ${editable ? '' : 'disabled'} class="btn !h-7 !w-7 !p-0 disabled:opacity-40">↑</button>
+            <button type="button" data-move-down title="Descendre" aria-label="Descendre ${esc(t.title)}" ${editable ? '' : 'disabled'} class="btn !h-7 !w-7 !p-0 disabled:opacity-40">↓</button>
             <button type="button" data-remove-day-task title="Retirer cette tâche de la journée" aria-label="Retirer ${esc(t.title)} de la journée" ${editable ? '' : 'disabled'} class="flex h-7 w-7 items-center justify-center rounded-lg border border-rose-200 text-xs font-bold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/50">✕</button>
           </div>`;
         row.querySelector('input[type="checkbox"]').addEventListener('change', (e) => toggleTask(key, t.id, e.target.checked));
         row.querySelector('[data-remove-day-task]').addEventListener('click', () => removeTaskFromDay(key, t.id));
+        row.querySelector('[data-move-up]').addEventListener('click', () => moveDayTask(key, t.id, -1, cat));
+        row.querySelector('[data-move-down]').addEventListener('click', () => moveDayTask(key, t.id, 1, cat));
         sec.lastElementChild.appendChild(row);
       });
       list.appendChild(sec);
     });
 
+    renderRemovedTasksPanel(key, log, editable);
     const noteEl = $('drawerNoteInput');
     noteEl.value = log.note || '';
     noteEl.disabled = !editable;
     noteEl.classList.toggle('opacity-70', !editable);
+  }
+
+  function renderRemovedTasksPanel(key, log, editable) {
+    const panel = $('removedTasksPanel');
+    const removed = Array.isArray(log.removedTasks) ? log.removedTasks : [];
+    panel.innerHTML = '';
+    if (!removed.length) {
+      panel.innerHTML = '<p class="text-xs text-slate-500">Aucune tâche retirée de cette journée.</p>';
+      return;
+    }
+    const heading = document.createElement('div');
+    heading.className = 'mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300';
+    heading.textContent = 'Tâches retirées de cette journée';
+    panel.appendChild(heading);
+    removed.forEach((task) => {
+      const row = document.createElement('div');
+      row.className = 'mb-2 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs dark:border-slate-700 dark:bg-slate-900';
+      row.innerHTML = `<span class="min-w-0 flex-1 truncate font-medium">${esc(task.title)} <span class="text-slate-400">· ${esc(task.category)}</span></span><button type="button" data-restore-task class="btn !py-1.5" ${editable ? '' : 'disabled'}>Remettre</button>`;
+      row.querySelector('[data-restore-task]').addEventListener('click', () => restoreTaskToDay(key, task.id));
+      panel.appendChild(row);
+    });
+  }
+
+  function moveDayTask(key, taskId, direction, category) {
+    if (!isDayEditable(key)) return;
+    const log = state.logs[key] || { completed: [], note: '' };
+    const tasks = getDayTasks(key, log);
+    const categoryTasks = tasks.filter((t) => t.category === category);
+    const index = categoryTasks.findIndex((t) => t.id === taskId);
+    const moved = moveItem(categoryTasks, index, direction);
+    if (moved === categoryTasks) return;
+    let cursor = 0;
+    const reordered = tasks.map((t) => t.category === category ? moved[cursor++] : t);
+    setLog(key, { tasksSnapshot: reordered });
+    renderDrawer(); render();
+  }
+
+  function sortDayTasks() {
+    if (!state.selected || !isDayEditable(state.selected)) return;
+    const key = state.selected, log = state.logs[key] || { completed: [], note: '' };
+    setLog(key, { tasksSnapshot: sortTasksByCategoryAndTitle(getDayTasks(key, log)) });
+    renderDrawer(); render();
+    toast('Tâches triées par catégorie et par nom');
+  }
+
+  function restoreTaskToDay(key, taskId) {
+    if (!isDayEditable(key)) return;
+    const log = state.logs[key] || { completed: [], note: '' };
+    const removed = Array.isArray(log.removedTasks) ? log.removedTasks : [];
+    const task = removed.find((item) => item.id === taskId);
+    if (!task) return;
+    const snapshot = getDayTasks(key, log);
+    if (!snapshot.some((item) => item.id === taskId)) snapshot.push(task);
+    const excluded = (log.excludedTaskIds || []).filter((id) => id !== taskId);
+    setLog(key, {
+      tasksSnapshot: snapshot,
+      removedTasks: removed.filter((item) => item.id !== taskId),
+      excludedTaskIds: excluded
+    });
+    $('removedTasksPanel').classList.remove('hidden');
+    renderDrawer(); render();
+    toast('Tâche remise dans la journée');
   }
 
   function setLog(key, patch, delay = 250) {
@@ -659,14 +752,18 @@
   function removeTaskFromDay(key, taskId) {
     if (!isDayEditable(key)) return;
     const cur = state.logs[key] || { completed: [], note: '' };
-    const nextSnap = getDayTasks(key, cur).filter((item) => item.id !== taskId);
+    const currentTasks = getDayTasks(key, cur);
+    const removedTask = currentTasks.find((item) => item.id === taskId);
+    const nextSnap = currentTasks.filter((item) => item.id !== taskId);
     const nextCompleted = (cur.completed || []).filter((id) => id !== taskId);
+    const removedTasks = [...(cur.removedTasks || []).filter((item) => item.id !== taskId), ...(removedTask ? [removedTask] : [])];
     const excluded = new Set(cur.excludedTaskIds || []);
     if (key === todayKey()) excluded.add(taskId);
     setLog(key, {
       tasksSnapshot: nextSnap,
       completed: nextCompleted,
-      excludedTaskIds: [...excluded]
+      excludedTaskIds: [...excluded],
+      removedTasks
     });
     renderDrawer();
     render();
@@ -744,7 +841,9 @@
             <span class="text-xs font-bold text-slate-500">${t.weight} pts • ${difficultyLabel(t.weight)}</span>
           </div>
         </div>
-        <div class="flex gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-a="up" title="Monter" aria-label="Monter ${esc(t.title)}" class="btn !h-7 !w-7 !p-0">↑</button>
+          <button type="button" data-a="down" title="Descendre" aria-label="Descendre ${esc(t.title)}" class="btn !h-7 !w-7 !p-0">↓</button>
           <button type="button" data-a="edit" class="btn !px-2.5 !py-1">Modifier</button>
           <button type="button" data-a="del" class="rounded-xl border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/50">Supprimer</button>
         </div>`;
@@ -753,6 +852,8 @@
         $('taskWeightInput').value = String(Math.max(1, Math.min(5, Number(t.weight) || 1)));
         $('saveTaskBtn').textContent = 'Enregistrer'; $('cancelEditBtn').classList.remove('hidden');
       });
+      row.querySelector('[data-a=up]').addEventListener('click', () => moveManagerTask(t.id, -1));
+      row.querySelector('[data-a=down]').addEventListener('click', () => moveManagerTask(t.id, 1));
       row.querySelector('[data-a=del]').addEventListener('click', () => {
         state.tasks = state.tasks.filter((x) => x.id !== t.id);
         syncTodayOnTaskChange();
@@ -760,6 +861,27 @@
       });
       list.appendChild(row);
     });
+  }
+
+  function moveManagerTask(taskId, direction) {
+    const index = state.tasks.findIndex((t) => t.id === taskId);
+    const next = moveItem(state.tasks, index, direction);
+    if (next === state.tasks) return;
+    state.tasks = next;
+    scheduleCloudSave(250);
+    renderManagerList();
+    syncTodayOnTaskChange();
+    if (state.selected) renderDrawer();
+  }
+
+  function sortManagerTasks() {
+    state.tasks = sortTasksByCategoryAndTitle(state.tasks);
+    syncTodayOnTaskChange();
+    scheduleCloudSave(250);
+    renderManagerList();
+    if (state.selected) renderDrawer();
+    render();
+    toast('Tâches triées par catégorie et par nom');
   }
 
   function refreshManager() { fillCategorySelect(); renderCats(); renderManagerList(); render(); if (state.selected) renderDrawer(); }
@@ -819,6 +941,11 @@
       if (!state.selected || !isDayEditable(state.selected)) return;
       setLog(state.selected, { completed: [] }); renderDrawer(); render();
     });
+    $('showRemovedTasksBtn').addEventListener('click', () => {
+      $('removedTasksPanel').classList.toggle('hidden');
+    });
+    $('sortDayTasksBtn').addEventListener('click', sortDayTasks);
+    $('sortManagerTasksBtn').addEventListener('click', sortManagerTasks);
     $('drawerNoteInput').addEventListener('input', (e) => {
       if (!state.selected || !isDayEditable(state.selected)) return;
       setLog(state.selected, { note: e.target.value }, 800); render();
