@@ -77,7 +77,7 @@
     <section class="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
       <div class="card"><div class="kpi-l">Moyenne mensuelle</div><div id="kpiAvg" class="kpi-v">—</div><div id="kpiTracked" class="kpi-s"></div></div>
       <div class="card"><div class="kpi-l">Jours à 100%</div><div id="kpiPerfect" class="kpi-v text-emerald-600 dark:text-emerald-400">0</div><div class="kpi-s">Validation complète</div></div>
-      <div class="card"><div class="kpi-l">Meilleure série</div><div id="kpiStreak" class="kpi-v">0 j</div><div class="kpi-s">≥ 75% consécutifs</div></div>
+      <div class="card"><div class="kpi-l">Meilleure série</div><div id="kpiStreak" class="kpi-v">0 j</div><div class="kpi-s">Jours consécutifs &gt; 0%</div></div>
       <div class="card"><div class="kpi-l">Points du mois</div><div id="kpiPoints" class="kpi-v">0</div><div id="kpiWeight" class="kpi-s"></div></div>
     </section>
     <main class="card sm:p-5">
@@ -176,7 +176,6 @@
         <button id="exportJsonBtn" type="button" class="btn !py-1.5">Exporter JSON</button>
         <label class="btn cursor-pointer !py-1.5">Importer JSON<input id="importJsonInput" type="file" accept="application/json" class="hidden" /></label>
       </div>
-      <button id="resetDemoBtn" type="button" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50">Réinitialiser démo</button>
     </div>
   </div>
 </div>
@@ -200,7 +199,6 @@
     serverTimestamp
   } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
-  // Remplace par ta config Firebase (Console > Project settings > Your apps)
   const firebaseConfig = {
     apiKey: "AIzaSyAN53Bxbsd0SgdiRKWawdALsyE6TbI1Ypo",
     authDomain: "calendar-habits-cb984.firebaseapp.com",
@@ -246,10 +244,11 @@
     { min: 75, label: '75–99%', dot: 'bg-lime-400', cell: 'border-lime-500/40 bg-lime-400/25 text-lime-950 dark:border-lime-400/40 dark:bg-lime-400/20 dark:text-lime-200', badge: 'text-lime-700 dark:text-lime-300', bar: 'bg-lime-500' },
     { min: 50, label: '50–74%', dot: 'bg-amber-400', cell: 'border-amber-400/50 bg-amber-300/30 text-amber-950 dark:border-amber-400/40 dark:bg-amber-400/20 dark:text-amber-200', badge: 'text-amber-700 dark:text-amber-300', bar: 'bg-amber-400' },
     { min: 25, label: '25–49%', dot: 'bg-orange-400', cell: 'border-orange-400/50 bg-orange-400/25 text-orange-950 dark:border-orange-400/40 dark:bg-orange-500/25 dark:text-orange-200', badge: 'text-orange-700 dark:text-orange-300', bar: 'bg-orange-500' },
-    { min: 0, label: '0–24%', dot: 'bg-rose-400', cell: 'border-rose-400/50 bg-rose-400/25 text-rose-950 dark:border-rose-400/40 dark:bg-rose-500/25 dark:text-rose-200', badge: 'text-rose-700 dark:text-rose-300', bar: 'bg-rose-500' },
+    { min: 1, label: '1–24%', dot: 'bg-rose-400', cell: 'border-rose-400/50 bg-rose-400/25 text-rose-950 dark:border-rose-400/40 dark:bg-rose-500/25 dark:text-rose-200', badge: 'text-rose-700 dark:text-rose-300', bar: 'bg-rose-500' },
   ];
-  const NO_DATA = { cell: 'border-slate-200/80 bg-slate-50/70 text-slate-400 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-500', badge: 'text-slate-400 dark:text-slate-500', bar: 'bg-slate-300' };
-  const styleFor = (hasData, pct) => (hasData ? STYLES.find((s) => pct >= s.min) : NO_DATA);
+  const NO_DATA = { cell: 'border-slate-200/80 bg-slate-50/70 text-slate-400 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-500', badge: 'text-slate-400 dark:text-slate-500', bar: 'bg-slate-300 dark:bg-slate-700' };
+  const isActiveZero = (hasData, pct) => !hasData || (pct ?? 0) <= 0;
+  const styleFor = (hasData, pct) => (isActiveZero(hasData, pct) ? NO_DATA : STYLES.find((s) => pct >= s.min) || NO_DATA);
 
   const NOW = new Date();
   const state = { year: NOW.getFullYear(), month: NOW.getMonth(), view: 'month', selected: null, tasks: [], cats: [], logs: {}, user: null };
@@ -324,7 +323,6 @@
         saveLocalAll();
         setSyncStatus(`Synchronisé avec Firestore • ${state.user.email}`);
       } else {
-        // Premier passage : pousse l'état local actuel vers Firestore
         await pushToFirestore();
         toast('Données locales migrées vers Firestore');
       }
@@ -334,17 +332,9 @@
     }
   }
 
-  function demoLogs(y, m) {
-    const map = { s: 't-sport', f: 't-food', m: 't-menage', z: 't-sommeil', o: 't-orga', e: 't-eau' };
-    const pats = ['sfmzoe','fzoe','sfz','me','sfmzoe','fe','','sfzo','sfmzoe','fmze','so','sfmzoe','fze','sfmo','e','sfmzoe','fzoe','sfz','mfe','sfmzoe','sfzo'];
-    const logs = {};
-    pats.forEach((p, i) => { logs[dkey(y, m, i + 1)] = { completed: [...p].map((c) => map[c]), note: i === 0 ? 'Démarrage solide du mois !' : '', touched: true }; });
-    return logs;
-  }
-
   function loadData() {
     try { const r = store.get(K_TASKS); state.tasks = r ? JSON.parse(r) : structuredClone(DEFAULT_TASKS); } catch { state.tasks = structuredClone(DEFAULT_TASKS); }
-    try { const r = store.get(K_LOGS); if (r) state.logs = JSON.parse(r); else { state.logs = demoLogs(NOW.getFullYear(), NOW.getMonth()); saveLocalAll(); } } catch { state.logs = {}; }
+    try { const r = store.get(K_LOGS); state.logs = r ? JSON.parse(r) : {}; } catch { state.logs = {}; }
     let storedCats = null;
     try { storedCats = JSON.parse(store.get(K_CATS) || 'null'); } catch {}
     if (Array.isArray(storedCats)) {
@@ -384,7 +374,7 @@
     for (let d = 1; d <= n; d++) {
       const s = dayStats(dkey(y, m, d));
       if (s.hasData) { tracked++; sum += s.pct; points += s.earned; if (s.pct === 100) perfect++; }
-      if (s.hasData && s.pct >= 75) { cur++; best = Math.max(best, cur); } else cur = 0;
+      if (s.hasData && s.pct > 0) { cur++; best = Math.max(best, cur); } else cur = 0;
     }
     return { tracked, sum, avg: tracked ? Math.round(sum / tracked) : null, perfect, points, best };
   }
@@ -398,11 +388,15 @@
     for (let i = 0; i < first; i++) grid.appendChild(document.createElement('div'));
     for (let d = 1; d <= n; d++) {
       const key = dkey(year, month, d), s = dayStats(key), st = styleFor(s.hasData, s.pct);
+      const showPct = !isActiveZero(s.hasData, s.pct);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `flex aspect-square flex-col items-center justify-between rounded-xl border p-2 transition hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] sm:aspect-[4/3] sm:rounded-2xl sm:p-3 ${st.cell} ${key === todayKey() ? 'ring-2 ring-slate-900 ring-offset-2 ring-offset-white dark:ring-white dark:ring-offset-slate-900' : ''}`;
       const note = state.logs[key]?.note?.trim() ? '<span class="h-1.5 w-1.5 rounded-full bg-current opacity-60"></span>' : '';
-      btn.innerHTML = `<div class="flex w-full items-center justify-between"><span class="text-xs font-bold sm:text-sm">${d}</span>${note}</div><span class="text-sm font-extrabold sm:text-lg ${st.badge}">${s.hasData ? s.pct + '%' : '—'}</span>`;
+      btn.innerHTML = `
+        <div class="flex w-full items-center justify-between"><span class="text-xs font-bold sm:text-sm">${d}</span>${note}</div>
+        <span class="text-sm font-extrabold sm:text-lg ${st.badge}">${showPct ? s.pct + '%' : '—'}</span>
+        <div class="h-1 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800"><div class="h-full ${st.bar}" style="width:${showPct ? s.pct : 0}%"></div></div>`;
       btn.addEventListener('click', () => openDrawer(key));
       grid.appendChild(btn);
     }
@@ -420,6 +414,7 @@
     let tracked = 0, sum = 0, perfect = 0, points = 0, bestM = null;
     for (let m = 0; m < 12; m++) {
       const ms = monthStats(state.year, m), st = styleFor(ms.tracked > 0, ms.avg);
+      const showAvg = ms.tracked > 0 && (ms.avg ?? 0) > 0;
       tracked += ms.tracked; sum += ms.sum; perfect += ms.perfect; points += ms.points;
       if (ms.avg !== null && (bestM === null || ms.avg > bestM.avg)) bestM = { m, avg: ms.avg };
       const isNow = state.year === NOW.getFullYear() && m === NOW.getMonth();
@@ -428,8 +423,8 @@
       btn.className = `flex flex-col gap-2 rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${st.cell} ${isNow ? 'ring-2 ring-slate-900 ring-offset-2 ring-offset-white dark:ring-white dark:ring-offset-slate-900' : ''}`;
       btn.innerHTML = `
         <span class="text-xs font-semibold capitalize opacity-80">${monthName(state.year, m, { month: 'long' })}</span>
-        <span class="text-3xl font-extrabold tracking-tight ${st.badge}">${ms.avg !== null ? ms.avg + '%' : '—'}</span>
-        <div class="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10"><div class="h-full ${st.bar}" style="width:${ms.avg ?? 0}%"></div></div>
+        <span class="text-3xl font-extrabold tracking-tight ${st.badge}">${showAvg ? ms.avg + '%' : '—'}</span>
+        <div class="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10"><div class="h-full ${st.bar}" style="width:${showAvg ? ms.avg : 0}%"></div></div>
         <span class="text-[11px] opacity-70">${ms.tracked} j suivi${ms.tracked > 1 ? 's' : ''} • ${ms.perfect} à 100%</span>`;
       btn.addEventListener('click', () => { state.month = m; setView('month'); });
       grid.appendChild(btn);
@@ -472,12 +467,13 @@
     const key = state.selected; if (!key) return;
     const log = state.logs[key] || { completed: [], note: '' }, set = new Set(log.completed || []);
     const s = dayStats(key), st = styleFor(s.hasData, s.pct);
+    const showPct = !isActiveZero(s.hasData, s.pct);
     $('drawerDateTitle').textContent = frDate(key);
-    $('drawerPctBadge').textContent = s.hasData ? s.pct + '%' : 'Non saisi';
+    $('drawerPctBadge').textContent = showPct ? s.pct + '%' : 'Non saisi';
     $('drawerPctBadge').className = `rounded-full border px-2.5 py-0.5 text-xs font-bold ${st.cell}`;
     $('drawerPtsLabel').textContent = `${s.earned} / ${s.total} pts`;
     $('drawerCountLabel').textContent = `${s.done}/${s.count} tâches`;
-    $('drawerProgressBar').style.width = (s.hasData ? s.pct : 0) + '%';
+    $('drawerProgressBar').style.width = (showPct ? s.pct : 0) + '%';
     $('drawerProgressBar').className = `h-full transition-all duration-300 ${st.bar}`;
 
     const list = $('drawerTaskList'); list.innerHTML = '';
@@ -643,10 +639,6 @@
         } catch { toast('Erreur de lecture JSON'); }
       };
       r.readAsText(file); e.target.value = '';
-    });
-    $('resetDemoBtn').addEventListener('click', () => {
-      state.tasks = structuredClone(DEFAULT_TASKS); state.cats = [...DEFAULT_CATS]; state.logs = demoLogs(NOW.getFullYear(), NOW.getMonth());
-      saveLocalAll(); scheduleCloudSave(100); resetTaskForm(); refreshManager(); toast('Données de démo restaurées');
     });
 
     document.addEventListener('keydown', (e) => {
