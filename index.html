@@ -34,24 +34,41 @@
 <div class="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-7">
 
   <!-- En-tête -->
-  <header class="card mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-    <div>
-      <h1 class="text-lg font-bold tracking-tight sm:text-xl">Calendrier d'Habitudes</h1>
-      <p class="text-xs text-slate-500 dark:text-slate-400">Suivi quotidien pondéré • Stockage local</p>
+  <header class="card mb-5 flex flex-col gap-4">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight sm:text-xl">Calendrier d'Habitudes</h1>
+        <p id="syncStatus" class="text-xs text-slate-500 dark:text-slate-400">Suivi quotidien pondéré • Cache local (non connecté)</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+          <button id="tabMonthBtn" type="button" class="tab tab-on">Mensuel</button>
+          <button id="tabYearBtn" type="button" class="tab">Suivi annuel</button>
+        </div>
+        <div class="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800/70">
+          <button id="prevBtn" type="button" aria-label="Précédent" class="h-9 w-9 rounded-lg hover:bg-white dark:hover:bg-slate-700">‹</button>
+          <div id="monthLabel" class="min-w-[130px] px-2 text-center text-sm font-semibold capitalize"></div>
+          <button id="nextBtn" type="button" aria-label="Suivant" class="h-9 w-9 rounded-lg hover:bg-white dark:hover:bg-slate-700">›</button>
+        </div>
+        <button id="todayBtn" type="button" class="btn">Aujourd'hui</button>
+        <button id="openManagerBtn" type="button" class="rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400">+ Gérer les tâches</button>
+        <button id="themeToggleBtn" type="button" aria-label="Basculer le thème" class="btn h-10 w-10 !p-0 text-base">◐</button>
+      </div>
     </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-        <button id="tabMonthBtn" type="button" class="tab tab-on">Mensuel</button>
-        <button id="tabYearBtn" type="button" class="tab">Suivi annuel</button>
+
+    <!-- Barre Auth Firestore -->
+    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+      <div id="authLoggedOut" class="flex flex-wrap items-center gap-2">
+        <input id="authEmail" type="email" placeholder="email@exemple.fr" autocomplete="email" class="inp !py-1.5 text-xs" />
+        <input id="authPassword" type="password" placeholder="Mot de passe" autocomplete="current-password" class="inp !py-1.5 text-xs" />
+        <button id="loginBtn" type="button" class="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500">Connexion</button>
+        <button id="signupBtn" type="button" class="btn !py-1.5">Créer compte</button>
       </div>
-      <div class="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800/70">
-        <button id="prevBtn" type="button" aria-label="Précédent" class="h-9 w-9 rounded-lg hover:bg-white dark:hover:bg-slate-700">‹</button>
-        <div id="monthLabel" class="min-w-[130px] px-2 text-center text-sm font-semibold capitalize"></div>
-        <button id="nextBtn" type="button" aria-label="Suivant" class="h-9 w-9 rounded-lg hover:bg-white dark:hover:bg-slate-700">›</button>
+      <div id="authLoggedIn" class="hidden flex-wrap items-center gap-2">
+        <span id="authUserLabel" class="text-xs font-semibold text-emerald-700 dark:text-emerald-300"></span>
+        <button id="forceSyncBtn" type="button" class="btn !py-1.5">Synchroniser</button>
+        <button id="logoutBtn" type="button" class="btn !py-1.5">Déconnexion</button>
       </div>
-      <button id="todayBtn" type="button" class="btn">Aujourd'hui</button>
-      <button id="openManagerBtn" type="button" class="rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400">+ Gérer les tâches</button>
-      <button id="themeToggleBtn" type="button" aria-label="Basculer le thème" class="btn h-10 w-10 !p-0 text-base">◐</button>
     </div>
   </header>
 
@@ -129,7 +146,6 @@
       <button id="closeManagerBtn" type="button" class="h-9 w-9 rounded-xl text-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
     </div>
 
-    <!-- Catégories -->
     <div class="border-b border-slate-200 p-4 dark:border-slate-800">
       <div class="kpi-l mb-2">Catégories</div>
       <div id="catChips" class="mb-2.5 flex flex-wrap gap-2"></div>
@@ -139,7 +155,6 @@
       </form>
     </div>
 
-    <!-- Formulaire tâche -->
     <form id="taskForm" class="grid grid-cols-1 gap-2.5 border-b border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/40 sm:grid-cols-12">
       <input type="hidden" id="editTaskId" />
       <input id="taskTitleInput" type="text" required placeholder="Ex. Étirements 15 min..." class="inp sm:col-span-5" />
@@ -168,8 +183,35 @@
 
 <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 z-[60] hidden -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg dark:bg-white dark:text-slate-900"></div>
 
-<script>
-(() => {
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+  import {
+    getAuth,
+    onAuthStateChanged,
+    signInWithEmailAndPassword,
+    createUserWithEmailAndPassword,
+    signOut
+  } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+  import {
+    getFirestore,
+    doc,
+    getDoc,
+    setDoc,
+    serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+  // Remplace par ta config Firebase (Console > Project settings > Your apps)
+  const firebaseConfig = {
+    apiKey: "REMPLACE_MOI",
+    authDomain: "REMPLACE_MOI.firebaseapp.com",
+    projectId: "REMPLACE_MOI",
+    appId: "REMPLACE_MOI"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
   const K_TASKS = 'habit_cal_tasks_v1', K_LOGS = 'habit_cal_logs_v1', K_THEME = 'habit_cal_theme_v1', K_CATS = 'habit_cal_cats_v1';
   const $ = (id) => document.getElementById(id);
   const store = {
@@ -186,7 +228,6 @@
     { id: 't-orga', title: 'Organisation / To-do', category: 'Ménage', weight: 15, active: true },
     { id: 't-eau', title: 'Hydratation (2L)', category: 'Alimentation', weight: 10, active: true },
   ];
-  // Couleurs de catégorie attribuées selon leur position dans la liste
   const PALETTE = [
     'bg-sky-500/15 text-sky-700 dark:text-sky-300',
     'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
@@ -197,7 +238,6 @@
     'bg-teal-500/15 text-teal-700 dark:text-teal-300',
     'bg-orange-500/15 text-orange-700 dark:text-orange-300',
   ];
-  // Paliers de couleur (0% inclus dans la tranche rouge 0–24%)
   const STYLES = [
     { min: 100, label: '100%', dot: 'bg-emerald-500', cell: 'border-emerald-500/50 bg-emerald-500/25 text-emerald-950 dark:border-emerald-400/50 dark:bg-emerald-500/25 dark:text-emerald-100', badge: 'text-emerald-700 dark:text-emerald-300', bar: 'bg-emerald-500' },
     { min: 75, label: '75–99%', dot: 'bg-lime-400', cell: 'border-lime-500/40 bg-lime-400/25 text-lime-950 dark:border-lime-400/40 dark:bg-lime-400/20 dark:text-lime-200', badge: 'text-lime-700 dark:text-lime-300', bar: 'bg-lime-500' },
@@ -209,7 +249,7 @@
   const styleFor = (hasData, pct) => (hasData ? STYLES.find((s) => pct >= s.min) : NO_DATA);
 
   const NOW = new Date();
-  const state = { year: NOW.getFullYear(), month: NOW.getMonth(), view: 'month', selected: null, tasks: [], cats: [], logs: {} };
+  const state = { year: NOW.getFullYear(), month: NOW.getMonth(), view: 'month', selected: null, tasks: [], cats: [], logs: {}, user: null };
 
   const pad2 = (n) => String(n).padStart(2, '0');
   const dkey = (y, m, d) => `${y}-${pad2(m + 1)}-${pad2(d)}`;
@@ -219,13 +259,78 @@
   const monthName = (y, m, opts) => new Date(y, m, 1).toLocaleDateString('fr-FR', opts);
   const catClass = (c) => PALETTE[Math.max(0, state.cats.indexOf(c)) % PALETTE.length];
 
-  let toastTimer;
+  let toastTimer, syncTimer;
   function toast(msg) {
     const el = $('toast'); el.textContent = msg; el.classList.remove('hidden');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
   }
+  function setSyncStatus(msg) { $('syncStatus').textContent = msg; }
 
-  // ---------- Données ----------
+  // ---------- Firestore + Cache local ----------
+  function userDocRef() {
+    return state.user ? doc(db, 'users', state.user.uid, 'habit_calendar', 'state') : null;
+  }
+
+  async function pushToFirestore() {
+    const ref = userDocRef();
+    if (!ref) return;
+    try {
+      setSyncStatus(`Synchronisation en cours (${state.user.email})…`);
+      await setDoc(ref, {
+        tasks: state.tasks,
+        categories: state.cats,
+        logs: state.logs,
+        theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      setSyncStatus(`Synchronisé avec Firestore • ${state.user.email}`);
+    } catch (e) {
+      setSyncStatus(`Erreur Firestore : ${e.message}`);
+      toast('Erreur de sauvegarde Firestore');
+    }
+  }
+
+  function scheduleCloudSave(delay = 350) {
+    saveLocalAll();
+    if (!state.user) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(pushToFirestore, delay);
+  }
+
+  function saveLocalAll() {
+    store.set(K_TASKS, JSON.stringify(state.tasks));
+    store.set(K_CATS, JSON.stringify(state.cats));
+    store.set(K_LOGS, JSON.stringify(state.logs));
+  }
+  const saveTasks = () => scheduleCloudSave(250);
+  const saveCats = () => scheduleCloudSave(250);
+  const saveLogs = () => scheduleCloudSave(250);
+
+  async function pullOrMigrateFirestore() {
+    const ref = userDocRef();
+    if (!ref) return;
+    try {
+      setSyncStatus('Chargement Firestore…');
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        const data = snap.data();
+        if (Array.isArray(data.tasks)) state.tasks = data.tasks;
+        if (Array.isArray(data.categories)) state.cats = data.categories;
+        if (data.logs && typeof data.logs === 'object') state.logs = data.logs;
+        if (data.theme) applyTheme(data.theme === 'dark', false);
+        saveLocalAll();
+        setSyncStatus(`Synchronisé avec Firestore • ${state.user.email}`);
+      } else {
+        // Premier passage : pousse l'état local actuel vers Firestore
+        await pushToFirestore();
+        toast('Données locales migrées vers Firestore');
+      }
+      refreshManager();
+    } catch (e) {
+      setSyncStatus(`Erreur lecture Firestore : ${e.message}`);
+    }
+  }
+
   function demoLogs(y, m) {
     const map = { s: 't-sport', f: 't-food', m: 't-menage', z: 't-sommeil', o: 't-orga', e: 't-eau' };
     const pats = ['sfmzoe','fzoe','sfz','me','sfmzoe','fe','','sfzo','sfmzoe','fmze','so','sfmzoe','fze','sfmo','e','sfmzoe','fzoe','sfz','mfe','sfmzoe','sfzo'];
@@ -233,32 +338,28 @@
     pats.forEach((p, i) => { logs[dkey(y, m, i + 1)] = { completed: [...p].map((c) => map[c]), note: i === 0 ? 'Démarrage solide du mois !' : '', touched: true }; });
     return logs;
   }
-  const saveTasks = () => store.set(K_TASKS, JSON.stringify(state.tasks));
-  const saveLogs = () => store.set(K_LOGS, JSON.stringify(state.logs));
-  const saveCats = () => store.set(K_CATS, JSON.stringify(state.cats));
 
   function loadData() {
     try { const r = store.get(K_TASKS); state.tasks = r ? JSON.parse(r) : structuredClone(DEFAULT_TASKS); } catch { state.tasks = structuredClone(DEFAULT_TASKS); }
-    try { const r = store.get(K_LOGS); if (r) state.logs = JSON.parse(r); else { state.logs = demoLogs(NOW.getFullYear(), NOW.getMonth()); saveLogs(); } } catch { state.logs = {}; }
+    try { const r = store.get(K_LOGS); if (r) state.logs = JSON.parse(r); else { state.logs = demoLogs(NOW.getFullYear(), NOW.getMonth()); saveLocalAll(); } } catch { state.logs = {}; }
     let storedCats = null;
     try { storedCats = JSON.parse(store.get(K_CATS) || 'null'); } catch {}
     if (Array.isArray(storedCats)) {
       state.cats = storedCats;
       state.tasks.forEach((t) => { if (!state.cats.includes(t.category)) state.cats.push(t.category); });
     } else {
-      // Migration : Organisation et Personnel sont retirées, leurs tâches passent en « Ménage »
       state.cats = [...DEFAULT_CATS];
       state.tasks.forEach((t) => { if (!state.cats.includes(t.category)) t.category = 'Ménage'; });
-      saveTasks();
+      saveLocalAll();
     }
-    saveCats();
     const saved = store.get(K_THEME);
-    applyTheme(saved ? saved === 'dark' : window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+    applyTheme(saved ? saved === 'dark' : window.matchMedia?.('(prefers-color-scheme: dark)').matches, false);
   }
 
-  function applyTheme(dark) {
+  function applyTheme(dark, sync = true) {
     document.documentElement.classList.toggle('dark', dark);
     store.set(K_THEME, dark ? 'dark' : 'light');
+    if (sync && state.user) scheduleCloudSave(250);
   }
 
   // ---------- Calculs ----------
@@ -285,7 +386,7 @@
     return { tracked, sum, avg: tracked ? Math.round(sum / tracked) : null, perfect, points, best };
   }
 
-  // ---------- Rendu : vue mensuelle ----------
+  // ---------- Rendu ----------
   function renderMonth() {
     const { year, month } = state;
     const first = (new Date(year, month, 1).getDay() + 6) % 7;
@@ -311,7 +412,6 @@
     $('kpiWeight').textContent = `Barème actif : ${totalWeight()} pts/j`;
   }
 
-  // ---------- Rendu : vue annuelle ----------
   function renderYear() {
     const grid = $('yearGrid'); grid.innerHTML = '';
     let tracked = 0, sum = 0, perfect = 0, points = 0, bestM = null;
@@ -396,10 +496,10 @@
     $('drawerNoteInput').value = log.note || '';
   }
 
-  function setLog(key, patch) {
+  function setLog(key, patch, delay = 250) {
     const cur = state.logs[key] || { completed: [], note: '' };
     state.logs[key] = { completed: cur.completed || [], note: cur.note || '', ...patch, touched: true };
-    saveLogs();
+    scheduleCloudSave(delay);
   }
   function toggleTask(key, id, on) {
     const set = new Set(state.logs[key]?.completed || []);
@@ -407,7 +507,7 @@
     setLog(key, { completed: [...set] }); renderDrawer(); render();
   }
 
-  // ---------- Gestionnaire : catégories & tâches ----------
+  // ---------- Gestionnaire ----------
   function fillCategorySelect() {
     const sel = $('taskCategoryInput'), prev = sel.value;
     sel.innerHTML = state.cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
@@ -480,11 +580,22 @@
     $('todayBtn').addEventListener('click', () => { state.year = NOW.getFullYear(); state.month = NOW.getMonth(); setView('month'); openDrawer(todayKey()); });
     $('themeToggleBtn').addEventListener('click', () => applyTheme(!document.documentElement.classList.contains('dark')));
 
+    $('loginBtn').addEventListener('click', async () => {
+      try { await signInWithEmailAndPassword(auth, $('authEmail').value.trim(), $('authPassword').value); }
+      catch (e) { toast('Connexion impossible : ' + e.message); }
+    });
+    $('signupBtn').addEventListener('click', async () => {
+      try { await createUserWithEmailAndPassword(auth, $('authEmail').value.trim(), $('authPassword').value); }
+      catch (e) { toast('Création impossible : ' + e.message); }
+    });
+    $('logoutBtn').addEventListener('click', () => signOut(auth));
+    $('forceSyncBtn').addEventListener('click', () => pushToFirestore().then(() => toast('Synchronisé')));
+
     $('closeDrawerBtn').addEventListener('click', closeDrawer);
     $('dayDrawerBackdrop').addEventListener('click', closeDrawer);
     $('checkAllBtn').addEventListener('click', () => { if (!state.selected) return; setLog(state.selected, { completed: activeTasks().map((t) => t.id) }); renderDrawer(); render(); });
     $('uncheckAllBtn').addEventListener('click', () => { if (!state.selected) return; setLog(state.selected, { completed: [] }); renderDrawer(); render(); });
-    $('drawerNoteInput').addEventListener('input', (e) => { if (!state.selected) return; setLog(state.selected, { note: e.target.value }); render(); });
+    $('drawerNoteInput').addEventListener('input', (e) => { if (!state.selected) return; setLog(state.selected, { note: e.target.value }, 800); render(); });
 
     $('openManagerBtn').addEventListener('click', openManager);
     $('closeManagerBtn').addEventListener('click', closeManager);
@@ -525,27 +636,40 @@
           state.tasks = p.tasks; state.logs = p.logs;
           state.cats = Array.isArray(p.categories) ? p.categories : [...state.cats];
           state.tasks.forEach((t) => { if (!state.cats.includes(t.category)) state.cats.push(t.category); });
-          saveTasks(); saveLogs(); saveCats(); refreshManager(); toast('Données importées');
+          saveLocalAll(); scheduleCloudSave(100); refreshManager(); toast('Données importées');
         } catch { toast('Erreur de lecture JSON'); }
       };
       r.readAsText(file); e.target.value = '';
     });
     $('resetDemoBtn').addEventListener('click', () => {
       state.tasks = structuredClone(DEFAULT_TASKS); state.cats = [...DEFAULT_CATS]; state.logs = demoLogs(NOW.getFullYear(), NOW.getMonth());
-      saveTasks(); saveCats(); saveLogs(); resetTaskForm(); refreshManager(); toast('Données de démo restaurées');
+      saveLocalAll(); scheduleCloudSave(100); resetTaskForm(); refreshManager(); toast('Données de démo restaurées');
     });
 
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if (!$('managerModal').classList.contains('hidden')) closeManager(); else if (state.selected) closeDrawer();
     });
+
+    onAuthStateChanged(auth, async (user) => {
+      state.user = user || null;
+      if (user) {
+        $('authLoggedOut').classList.add('hidden');
+        $('authLoggedIn').classList.remove('hidden');
+        $('authLoggedIn').classList.add('flex');
+        $('authUserLabel').textContent = user.email;
+        await pullOrMigrateFirestore();
+      } else {
+        $('authLoggedIn').classList.add('hidden');
+        $('authLoggedIn').classList.remove('flex');
+        $('authLoggedOut').classList.remove('hidden');
+        setSyncStatus('Suivi quotidien pondéré • Cache local (non connecté)');
+      }
+    });
   }
 
-  // Légende dynamique (0% inclus dans le rouge)
   $('legend').innerHTML = STYLES.map((s) => `<span class="lg"><i class="${s.dot}"></i>${s.label}</span>`).join('');
-
   loadData(); bind(); render();
-})();
 </script>
 </body>
 </html>
