@@ -348,9 +348,19 @@
     }));
   }
 
-  function getLogSnapshot(log) {
-    if (!log) return [];
-    if (Array.isArray(log.tasksSnapshot)) {
+  function hasRecordedLog(log) {
+    return Boolean(log && (log.touched || (Array.isArray(log.completed) && log.completed.length) || (log.note && log.note.trim())));
+  }
+
+  // Retourne la liste des tâches applicables à une journée :
+  // - Aujourd'hui : toujours reflète state.tasks (création et suppression immédiates)
+  // - Autre jour avec log : garde son tasksSnapshot figé (sauf si non présent)
+  // - Jour sans log : state.tasks
+  function getDayTasks(key, log = state.logs[key]) {
+    if (key === todayKey()) {
+      return buildTasksSnapshot(state.tasks);
+    }
+    if (log && Array.isArray(log.tasksSnapshot)) {
       return log.tasksSnapshot.map((item) => ({
         id: item.id,
         title: item.title || 'Tâche',
@@ -359,10 +369,6 @@
       }));
     }
     return buildTasksSnapshot(state.tasks);
-  }
-
-  function hasRecordedLog(log) {
-    return Boolean(log && (log.touched || (Array.isArray(log.completed) && log.completed.length) || (log.note && log.note.trim())));
   }
 
   // ---------- Firestore (uniquement connecté) ----------
@@ -432,18 +438,20 @@
     if (sync && state.user) scheduleCloudSave(250);
   }
 
-  // ---------- Calculs (instantané figé par journée) ----------
+  // ---------- Calculs ----------
   const totalWeight = () => state.tasks.reduce((a, t) => a + Number(t.weight || 0), 0);
 
   function dayStats(key) {
     if (!state.user) return { hasData: false, pct: null, earned: 0, total: 0, done: 0, count: 0 };
     const log = state.logs[key];
+    const tasks = getDayTasks(key, log);
+    const total = tasks.reduce((a, item) => a + Number(item.weight || 0), 0);
+
     if (!hasRecordedLog(log)) {
-      return { hasData: false, pct: null, earned: 0, total: totalWeight(), done: 0, count: state.tasks.length };
+      return { hasData: false, pct: null, earned: 0, total, done: 0, count: tasks.length };
     }
-    const snap = getLogSnapshot(log);
-    const weightMap = new Map(snap.map((item) => [item.id, Number(item.weight || 0)]));
-    const total = snap.reduce((a, item) => a + Number(item.weight || 0), 0);
+
+    const weightMap = new Map(tasks.map((item) => [item.id, Number(item.weight || 0)]));
     const set = new Set(log.completed || []);
     const validDone = [...set].filter((id) => weightMap.has(id));
     const earned = validDone.reduce((a, id) => a + (weightMap.get(id) || 0), 0);
@@ -453,7 +461,7 @@
       earned,
       total,
       done: validDone.length,
-      count: snap.length
+      count: tasks.length
     };
   }
 
@@ -549,25 +557,12 @@
     state.selected = null;
   }
 
-  function getDrawerTasks(key, log, editable) {
-    if (hasRecordedLog(log)) {
-      const snap = getLogSnapshot(log);
-      if (!editable) return snap;
-      const liveMap = new Map(state.tasks.map((t) => [t.id, t]));
-      return snap.map((item) => {
-        const live = liveMap.get(item.id);
-        return live ? { id: live.id, title: live.title, category: live.category, weight: item.weight } : item;
-      });
-    }
-    return buildTasksSnapshot(state.tasks);
-  }
-
   function renderDrawer() {
     const key = state.selected; if (!key) return;
     const log = state.logs[key] || { completed: [], note: '' };
     const isToday = key === todayKey();
     const editable = isDayEditable(key);
-    const displayedTasks = getDrawerTasks(key, log, editable);
+    const displayedTasks = getDayTasks(key, log);
 
     const set = new Set(log.completed || []);
     const s = dayStats(key), st = styleFor(s.hasData, s.pct);
@@ -618,12 +613,10 @@
   function setLog(key, patch, delay = 250) {
     if (!state.user || !isDayEditable(key)) return;
     const cur = state.logs[key] || { completed: [], note: '' };
-    const tasksSnapshot = hasRecordedLog(cur)
-      ? getLogSnapshot(cur)
-      : buildTasksSnapshot(state.tasks);
+    const tasksSnapshot = getDayTasks(key, cur);
     const validIds = new Set(tasksSnapshot.map((item) => item.id));
-    const nextCompleted = (patch.completed !== undefined ? patch.completed : (cur.completed || []))
-      .filter((id) => validIds.has(id));
+    const rawCompleted = patch.completed !== undefined ? patch.completed : (cur.completed || []);
+    const nextCompleted = rawCompleted.filter((id) => validIds.has(id));
     state.logs[key] = {
       completed: nextCompleted,
       note: cur.note || '',
@@ -641,36 +634,20 @@
     setLog(key, { completed: [...set] }); renderDrawer(); render();
   }
 
-  function syncEditableDaysOnTaskChange(deletedTaskId = null) {
+  // Synchronise uniquement la journée en cours lors d'un ajout/suppression/modification de tâche.
+  // Les journées passées gardent leur instantané figé pour ne pas altérer l'historique.
+  function syncTodayOnTaskChange() {
     const today = todayKey();
-    const editableKeys = new Set([today, ...state.unlockedDays]);
-    editableKeys.forEach((key) => {
-      const log = state.logs[key];
-      if (!log || !hasRecordedLog(log)) return;
-      const snap = getLogSnapshot(log);
-      const liveMap = new Map(state.tasks.map((t) => [t.id, t]));
-      let nextSnap = snap
-        .filter((item) => item.id !== deletedTaskId)
-        .map((item) => {
-          const live = liveMap.get(item.id);
-          return live ? { id: live.id, title: live.title, category: live.category, weight: item.weight } : item;
-        });
-      if (!deletedTaskId) {
-        const existingIds = new Set(nextSnap.map((item) => item.id));
-        state.tasks.forEach((t) => {
-          if (!existingIds.has(t.id)) {
-            nextSnap.push({ id: t.id, title: t.title, category: t.category, weight: Math.max(1, Math.min(5, Number(t.weight) || 1)) });
-          }
-        });
-      }
-      const allowedIds = new Set(nextSnap.map((item) => item.id));
-      const nextCompleted = (log.completed || []).filter((id) => allowedIds.has(id));
-      state.logs[key] = {
-        ...log,
-        tasksSnapshot: nextSnap,
-        completed: nextCompleted
-      };
-    });
+    const log = state.logs[today];
+    if (!log || !hasRecordedLog(log)) return;
+    const nextSnap = buildTasksSnapshot(state.tasks);
+    const allowedIds = new Set(nextSnap.map((item) => item.id));
+    const nextCompleted = (log.completed || []).filter((id) => allowedIds.has(id));
+    state.logs[today] = {
+      ...log,
+      tasksSnapshot: nextSnap,
+      completed: nextCompleted
+    };
   }
 
   // ---------- Gestionnaire ----------
@@ -741,7 +718,7 @@
       });
       row.querySelector('[data-a=del]').addEventListener('click', () => {
         state.tasks = state.tasks.filter((x) => x.id !== t.id);
-        syncEditableDaysOnTaskChange(t.id);
+        syncTodayOnTaskChange();
         scheduleCloudSave(250); refreshManager(); toast('Tâche supprimée');
       });
       list.appendChild(row);
@@ -798,7 +775,7 @@
     $('checkAllBtn').addEventListener('click', () => {
       if (!state.selected || !isDayEditable(state.selected)) return;
       const log = state.logs[state.selected];
-      const tasks = getDrawerTasks(state.selected, log, true);
+      const tasks = getDayTasks(state.selected, log);
       setLog(state.selected, { completed: tasks.map((t) => t.id) }); renderDrawer(); render();
     });
     $('uncheckAllBtn').addEventListener('click', () => {
@@ -837,7 +814,7 @@
       if (!category) return toast('Ajoutez d\'abord une catégorie');
       if (id) { const t = state.tasks.find((x) => x.id === id); if (t) Object.assign(t, { title, category, weight }); toast('Tâche mise à jour'); }
       else { state.tasks.push({ id: 't-' + Date.now(), title, category, weight, active: true }); toast('Tâche ajoutée'); }
-      syncEditableDaysOnTaskChange();
+      syncTodayOnTaskChange();
       scheduleCloudSave(250); resetTaskForm(); refreshManager();
     });
 
