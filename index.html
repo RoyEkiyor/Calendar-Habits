@@ -460,14 +460,6 @@
     );
   }
 
-  function moveItem(items, index, direction) {
-    const target = index + direction;
-    if (target < 0 || target >= items.length) return items;
-    const next = [...items];
-    [next[index], next[target]] = [next[target], next[index]];
-    return next;
-  }
-
   // ---------- Firestore (uniquement connecté) ----------
   function userDocRef() {
     return state.user ? doc(db, 'users', state.user.uid, 'habit_calendar', 'state') : null;
@@ -754,9 +746,7 @@
             <span class="truncate text-sm font-medium ${on ? 'line-through opacity-75' : ''}">${esc(t.title)}</span>
           </label>
           <div class="flex shrink-0 items-center gap-1.5">
-            <span class="rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold dark:bg-slate-800">${steps > 1 ? `${level * t.weight}/${steps * t.weight} pts` : `+${t.weight} pts • ${difficultyLabel(t.weight)}`}</span>
-            <button type="button" data-move-up title="Monter" aria-label="Monter ${esc(t.title)}" ${editable ? '' : 'disabled'} class="btn !h-7 !w-7 !p-0 disabled:opacity-40">↑</button>
-            <button type="button" data-move-down title="Descendre" aria-label="Descendre ${esc(t.title)}" ${editable ? '' : 'disabled'} class="btn !h-7 !w-7 !p-0 disabled:opacity-40">↓</button>
+            <span class="rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold dark:bg-slate-800">${steps > 1 ? `${level * t.weight}/${steps * t.weight} pts` : `+${t.weight} pt${t.weight > 1 ? 's' : ''}`}</span>
             <button type="button" data-remove-day-task title="Retirer cette tâche de la journée" aria-label="Retirer ${esc(t.title)} de la journée" ${editable ? '' : 'disabled'} class="flex h-7 w-7 items-center justify-center rounded-lg border border-rose-200 text-xs font-bold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/50">✕</button>
           </div>`;
         row.querySelector('input[type="checkbox"]')?.addEventListener('change', (e) => setLevel(key, t, e.target.checked ? steps : 0));
@@ -777,8 +767,6 @@
           row.appendChild(box);
         }
         row.querySelector('[data-remove-day-task]').addEventListener('click', () => removeTaskFromDay(key, t.id));
-        row.querySelector('[data-move-up]').addEventListener('click', () => moveDayTask(key, t.id, -1, cat));
-        row.querySelector('[data-move-down]').addEventListener('click', () => moveDayTask(key, t.id, 1, cat));
         sec.lastElementChild.appendChild(row);
       });
       list.appendChild(sec);
@@ -810,20 +798,6 @@
       row.querySelector('[data-restore-task]').addEventListener('click', () => restoreTaskToDay(key, task.id));
       panel.appendChild(row);
     });
-  }
-
-  function moveDayTask(key, taskId, direction, category) {
-    if (!isDayEditable(key)) return;
-    const ids = getDayTasks(key).filter((t) => t.category === category).map((t) => t.id);
-    const otherId = ids[ids.indexOf(taskId) + direction];
-    const a = state.tasks.findIndex((t) => t.id === taskId);
-    const b = state.tasks.findIndex((t) => t.id === otherId);
-    if (a < 0 || b < 0) return;
-    const next = [...state.tasks];
-    [next[a], next[b]] = [next[b], next[a]];
-    state.tasks = next;
-    scheduleCloudSave(250);
-    renderDrawer(); render();
   }
 
   function sortDayTasks() {
@@ -996,8 +970,6 @@
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" data-a="up" title="Monter" aria-label="Monter ${esc(t.title)}" class="btn !h-7 !w-7 !p-0">↑</button>
-          <button type="button" data-a="down" title="Descendre" aria-label="Descendre ${esc(t.title)}" class="btn !h-7 !w-7 !p-0">↓</button>
           <button type="button" data-a="edit" class="btn !px-2.5 !py-1">Modifier</button>
           <button type="button" data-a="del" class="rounded-xl border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/50">Supprimer</button>
         </div>`;
@@ -1008,8 +980,6 @@
         $('taskWeightInput').value = String(Math.max(1, Math.min(5, Number(t.weight) || 1)));
         $('saveTaskBtn').textContent = 'Enregistrer'; $('cancelEditBtn').classList.remove('hidden');
       });
-      row.querySelector('[data-a=up]').addEventListener('click', () => moveManagerTask(t.id, -1));
-      row.querySelector('[data-a=down]').addEventListener('click', () => moveManagerTask(t.id, 1));
       row.querySelector('[data-a=del]').addEventListener('click', () => {
         state.tasks = state.tasks.filter((x) => x.id !== t.id);
         syncTodayOnTaskChange();
@@ -1017,17 +987,6 @@
       });
       list.appendChild(row);
     });
-  }
-
-  function moveManagerTask(taskId, direction) {
-    const index = state.tasks.findIndex((t) => t.id === taskId);
-    const next = moveItem(state.tasks, index, direction);
-    if (next === state.tasks) return;
-    state.tasks = next;
-    scheduleCloudSave(250);
-    renderManagerList();
-    syncTodayOnTaskChange();
-    if (state.selected) renderDrawer();
   }
 
   function sortManagerTasks() {
