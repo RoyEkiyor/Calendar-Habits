@@ -158,7 +158,7 @@
 
 <!-- Modale : tâches & catégories -->
 <div id="managerModal" class="drawer-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-3 sm:p-5">
-  <div class="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+  <div class="flex max-h-[90vh] max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
     <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
       <div>
         <h2 class="text-base font-bold">Gérer les tâches &amp; catégories</h2>
@@ -167,31 +167,39 @@
       <button id="closeManagerBtn" type="button" class="h-9 w-9 rounded-xl text-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
     </div>
 
-    <!-- Catégories + couleur -->
-    <div class="border-b border-slate-200 p-4 dark:border-slate-800">
-      <div class="kpi-l mb-2">Catégories</div>
+    <!-- Zone défilante : catégories, formulaire et liste -->
+    <div id="managerBody" class="custom-scroll min-h-0 flex-1 overflow-y-auto">
+    <details id="catBox" class="border-b border-slate-200 dark:border-slate-800">
+      <summary class="cursor-pointer select-none px-4 py-3 text-sm font-semibold">Catégories</summary>
+      <div class="px-4 pb-4">
       <div id="catChips" class="mb-3 flex flex-wrap gap-2"></div>
       <form id="catForm" class="flex flex-wrap items-center gap-2">
-        <input id="catInput" type="text" maxlength="24" required placeholder="Nouvelle catégorie…" class="inp min-w-[160px] flex-1" />
+        <input id="catInput" type="text" maxlength="24" required placeholder="Nouvelle catégorie…" class="inp min-w-0 flex-1" />
         <label class="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800" title="Couleur">
           <input id="catColorInput" type="color" value="#10b981" class="color-circle" />
         </label>
         <button type="submit" class="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white dark:bg-emerald-500 dark:text-slate-950">Ajouter</button>
       </form>
-    </div>
+      </div>
+    </details>
 
-    <!-- Formulaire tâche -->
-    <form id="taskForm" class="grid grid-cols-1 gap-2.5 border-b border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/40 sm:grid-cols-12">
-      <input type="hidden" id="editTaskId" />
-      <input id="taskTitleInput" type="text" required placeholder="Ex. Étirements 15 min..." class="inp sm:col-span-12" />
-      <select id="taskFreqInput" aria-label="Fréquence" class="inp sm:col-span-4">
+    <details id="taskFormBox" class="border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950/40">
+      <summary id="taskFormTitle" class="cursor-pointer select-none px-4 py-3 text-sm font-semibold">Ajouter une tâche</summary>
+      <form id="taskForm" class="grid grid-cols-2 gap-2.5 px-4 pb-4 sm:grid-cols-4">
+        <input type="hidden" id="editTaskId" />
+        <input id="taskTitleInput" type="text" required placeholder="Ex. Étirements 15 min..." class="inp col-span-2 sm:col-span-4" />
+          <label class="min-w-0 text-[11px] font-semibold text-slate-500 dark:text-slate-400">Fréquence
+          <select id="taskFreqInput" aria-label="Fréquence" class="inp mt-1 w-full min-w-0">
         <option value="daily">Quotidienne</option>
         <option value="weekly">Hebdomadaire</option>
         <option value="monthly">Mensuelle</option>
       </select>
-      <select id="taskCategoryInput" class="inp sm:col-span-4"></select>
-      <label class="flex items-center gap-2 text-xs font-semibold sm:col-span-4">Parties
-        <select id="taskStepsInput" class="inp w-full">
+          </label>
+          <label class="min-w-0 text-[11px] font-semibold text-slate-500 dark:text-slate-400">Catégorie
+          <select id="taskCategoryInput" class="inp mt-1 w-full min-w-0"></select>
+          </label>
+          <label class="min-w-0 text-[11px] font-semibold text-slate-500 dark:text-slate-400">Parties
+          <select id="taskStepsInput" class="inp mt-1 w-full min-w-0">
           <option value="1">1</option>
           <option value="2">2</option>
           <option value="3">3</option>
@@ -203,25 +211,29 @@
           <option value="9">9</option>
           <option value="10">10</option>
         </select>
-      </label>
-      <select id="taskWeightInput" aria-label="Points par partie" class="inp font-semibold sm:col-span-9">
-        <option value="1">1 pt par partie — Très facile</option>
-        <option value="2">2 pts par partie — Facile</option>
-        <option value="3" selected>3 pts par partie — Moyen</option>
-        <option value="4">4 pts par partie — Difficile</option>
-        <option value="5">5 pts par partie — Extrême</option>
+          </label>
+          <label class="min-w-0 text-[11px] font-semibold text-slate-500 dark:text-slate-400">Points par partie
+          <select id="taskWeightInput" aria-label="Points par partie" class="inp mt-1 w-full min-w-0">
+        <option value="1">1 pt — Très facile</option>
+        <option value="2">2 pts — Facile</option>
+        <option value="3" selected>3 pts — Moyen</option>
+        <option value="4">4 pts — Difficile</option>
+        <option value="5">5 pts — Extrême</option>
       </select>
-      <div class="flex gap-1.5 sm:col-span-3">
-        <button type="submit" id="saveTaskBtn" class="flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Ajouter</button>
-        <button type="button" id="cancelEditBtn" class="btn hidden !px-2.5">✕</button>
-      </div>
-    </form>
+          </label>
+        <div class="col-span-2 flex gap-1.5 sm:col-span-4">
+          <button type="submit" id="saveTaskBtn" class="flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Ajouter</button>
+          <button type="button" id="cancelEditBtn" class="btn hidden !px-2.5">✕</button>
+        </div>
+      </form>
+    </details>
 
-    <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 dark:border-slate-800">
-      <span class="text-[11px] text-slate-500 dark:text-slate-400">Ordre des tâches</span>
-      <button id="sortManagerTasksBtn" type="button" class="btn !py-1.5">Trier catégorie + tâche A → Z</button>
+    <div class="flex items-center justify-between gap-2 px-4 pt-3">
+      <span class="kpi-l">Mes tâches</span>
+      <button id="sortManagerTasksBtn" type="button" class="btn !py-1.5">Trier A → Z</button>
     </div>
-    <div id="managerTaskList" class="custom-scroll flex-1 space-y-2 overflow-y-auto p-4"></div>
+    <div id="managerTaskList" class="space-y-2 p-4"></div>
+    </div>
 
     <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 dark:border-slate-800 dark:bg-slate-900/80">
       <div class="flex gap-2">
@@ -979,6 +991,8 @@
         $('taskStepsInput').value = stepsOf(t);
         $('taskWeightInput').value = String(Math.max(1, Math.min(5, Number(t.weight) || 1)));
         $('saveTaskBtn').textContent = 'Enregistrer'; $('cancelEditBtn').classList.remove('hidden');
+        $('taskFormTitle').textContent = 'Modifier la tâche';
+        $('taskFormBox').open = true; $('managerBody').scrollTop = 0;
       });
       row.querySelector('[data-a=del]').addEventListener('click', () => {
         state.tasks = state.tasks.filter((x) => x.id !== t.id);
@@ -1004,8 +1018,11 @@
   function resetTaskForm() {
     $('editTaskId').value = ''; $('taskTitleInput').value = ''; $('taskWeightInput').value = '3'; $('taskFreqInput').value = 'daily'; $('taskStepsInput').value = '1';
     $('saveTaskBtn').textContent = 'Ajouter'; $('cancelEditBtn').classList.add('hidden');
+    $('taskFormTitle').textContent = 'Ajouter une tâche';
   }
-  function openManager() { if (!requireAuth()) return; resetTaskForm(); fillCategorySelect(); renderCats(); renderManagerList(); $('managerModal').classList.replace('hidden', 'flex'); }
+  function openManager() { if (!requireAuth()) return; resetTaskForm(); fillCategorySelect(); renderCats(); renderManagerList(); $('managerModal').classList.replace('hidden', 'flex');
+    $('catBox').open = !state.cats.length; $('taskFormBox').open = false; $('managerBody').scrollTop = 0;
+  }
   function closeManager() { $('managerModal').classList.replace('flex', 'hidden'); }
 
   // ---------- Événements ----------
@@ -1059,7 +1076,7 @@
 
     $('openManagerBtn').addEventListener('click', openManager);
     $('closeManagerBtn').addEventListener('click', closeManager);
-    $('cancelEditBtn').addEventListener('click', resetTaskForm);
+    $('cancelEditBtn').addEventListener('click', () => { resetTaskForm(); $('taskFormBox').open = false; });
 
     $('catForm').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1088,6 +1105,7 @@
       else { state.tasks.push({ id: 't-' + Date.now(), title, category, weight, freq, steps, active: true }); toast('Tâche ajoutée'); }
       syncTodayOnTaskChange();
       scheduleCloudSave(250); resetTaskForm(); refreshManager();
+      if (id) $('taskFormBox').open = false; // après une modification, retour à la liste
     });
 
     const downloadJson = (data, name) => {
