@@ -138,10 +138,9 @@
   <div class="h-2 w-full bg-slate-100 dark:bg-slate-800"><div id="drawerProgressBar" class="h-full w-0 transition-all duration-300"></div></div>
   <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-3 dark:border-slate-800">
     <div class="flex gap-2">
-      <button id="checkAllBtn" type="button" class="rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Tout cocher</button>
-      <button id="uncheckAllBtn" type="button" class="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Tout décocher</button>
-      <button id="showRemovedTasksBtn" type="button" class="btn !py-1.5">Tâches retirées</button>
       <button id="sortDayTasksBtn" type="button" class="btn !py-1.5">Trier A → Z</button>
+      <button id="showRemovedTasksBtn" type="button" class="btn !py-1.5">Tâches retirées</button>
+      <button id="resetDayBtn" type="button" class="btn !py-1.5 !text-rose-600 dark:!text-rose-400">Réinitialiser</button>
     </div>
     <span id="drawerCountLabel" class="text-xs text-slate-400"></span>
   </div>
@@ -228,6 +227,7 @@
     getFirestore,
     doc,
     getDoc,
+    deleteField,
     setDoc,
     serverTimestamp
   } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
@@ -361,7 +361,14 @@
     return Boolean(log && (log.touched || (Array.isArray(log.completed) && log.completed.length) || (log.note && log.note.trim())));
   }
 
+  // L'ordre des tâches est commun à toutes les journées : c'est celui de state.tasks.
   function getDayTasks(key, log = state.logs[key]) {
+    const rank = new Map(state.tasks.map((t, i) => [t.id, i]));
+    const pos = (t) => rank.get(t.id) ?? state.tasks.length;
+    return getRawDayTasks(key, log).sort((a, b) => pos(a) - pos(b));
+  }
+
+  function getRawDayTasks(key, log) {
     if (log && Array.isArray(log.tasksSnapshot)) {
       const snap = log.tasksSnapshot.map((item) => ({
         id: item.id,
@@ -615,10 +622,8 @@
     $('drawerProgressBar').style.width = (showPct ? s.pct : 0) + '%';
     $('drawerProgressBar').className = `h-full transition-all duration-300 ${st.bar}`;
 
-    $('checkAllBtn').disabled = !editable;
-    $('uncheckAllBtn').disabled = !editable;
-    $('checkAllBtn').classList.toggle('opacity-40', !editable);
-    $('uncheckAllBtn').classList.toggle('opacity-40', !editable);
+    $('resetDayBtn').disabled = !editable;
+    $('resetDayBtn').classList.toggle('opacity-40', !editable);
 
     const lockBtn = $('toggleDayLockBtn');
     lockBtn.classList.toggle('hidden', isToday);
@@ -686,24 +691,40 @@
 
   function moveDayTask(key, taskId, direction, category) {
     if (!isDayEditable(key)) return;
-    const log = state.logs[key] || { completed: [], note: '' };
-    const tasks = getDayTasks(key, log);
-    const categoryTasks = tasks.filter((t) => t.category === category);
-    const index = categoryTasks.findIndex((t) => t.id === taskId);
-    const moved = moveItem(categoryTasks, index, direction);
-    if (moved === categoryTasks) return;
-    let cursor = 0;
-    const reordered = tasks.map((t) => t.category === category ? moved[cursor++] : t);
-    setLog(key, { tasksSnapshot: reordered });
+    const ids = getDayTasks(key).filter((t) => t.category === category).map((t) => t.id);
+    const otherId = ids[ids.indexOf(taskId) + direction];
+    const a = state.tasks.findIndex((t) => t.id === taskId);
+    const b = state.tasks.findIndex((t) => t.id === otherId);
+    if (a < 0 || b < 0) return;
+    const next = [...state.tasks];
+    [next[a], next[b]] = [next[b], next[a]];
+    state.tasks = next;
+    scheduleCloudSave(250);
     renderDrawer(); render();
   }
 
   function sortDayTasks() {
     if (!state.selected || !isDayEditable(state.selected)) return;
-    const key = state.selected, log = state.logs[key] || { completed: [], note: '' };
-    setLog(key, { tasksSnapshot: sortTasksByCategoryAndTitle(getDayTasks(key, log)) });
+    state.tasks = sortTasksByCategoryAndTitle(state.tasks);
+    scheduleCloudSave(250);
     renderDrawer(); render();
-    toast('Tâches triées par catégorie et par nom');
+    toast('Tâches triées pour toutes les journées');
+  }
+
+  async function resetDay() {
+    const key = state.selected;
+    if (!key || !state.user || !isDayEditable(key)) return;
+    if (!confirm('Réinitialiser cette journée ? Coches, note et tâches retirées seront effacées.')) return;
+    delete state.logs[key];
+    $('removedTasksPanel').classList.add('hidden');
+    renderDrawer(); render();
+    try {
+      // Avec merge: true, il faut demander explicitement la suppression de la date.
+      await setDoc(userDocRef(), { logs: { [key]: deleteField() } }, { merge: true });
+      toast('Journée réinitialisée');
+    } catch (e) {
+      toast('Erreur de sauvegarde Firestore');
+    }
   }
 
   function restoreTaskToDay(key, taskId) {
@@ -935,19 +956,10 @@
       }
       renderDrawer();
     });
-    $('checkAllBtn').addEventListener('click', () => {
-      if (!state.selected || !isDayEditable(state.selected)) return;
-      const log = state.logs[state.selected];
-      const tasks = getDayTasks(state.selected, log);
-      setLog(state.selected, { completed: tasks.map((t) => t.id) }); renderDrawer(); render();
-    });
-    $('uncheckAllBtn').addEventListener('click', () => {
-      if (!state.selected || !isDayEditable(state.selected)) return;
-      setLog(state.selected, { completed: [] }); renderDrawer(); render();
-    });
     $('showRemovedTasksBtn').addEventListener('click', () => {
       $('removedTasksPanel').classList.toggle('hidden');
     });
+    $('resetDayBtn').addEventListener('click', resetDay);
     $('sortDayTasksBtn').addEventListener('click', sortDayTasks);
     $('sortManagerTasksBtn').addEventListener('click', sortManagerTasks);
     $('drawerNoteInput').addEventListener('input', (e) => {
