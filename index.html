@@ -82,6 +82,8 @@
       <div id="authLoggedIn" class="hidden flex-wrap items-center gap-2">
         <span id="authUserLabel" class="text-xs font-semibold text-emerald-700 dark:text-emerald-300"></span>
         <button id="forceSyncBtn" type="button" class="btn !py-1.5">Synchroniser</button>
+        <button id="exportLogsBtn" type="button" class="btn !py-1.5">Exporter les journées</button>
+        <label class="btn cursor-pointer !py-1.5">Importer les journées<input id="importLogsInput" type="file" accept=".json,application/json" class="hidden" /></label>
         <button id="logoutBtn" type="button" class="btn !py-1.5">Déconnexion</button>
       </div>
     </div>
@@ -204,8 +206,8 @@
 
     <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 dark:border-slate-800 dark:bg-slate-900/80">
       <div class="flex gap-2">
-        <button id="exportJsonBtn" type="button" class="btn !py-1.5">Exporter JSON</button>
-        <label class="btn cursor-pointer !py-1.5">Importer JSON<input id="importJsonInput" type="file" accept="application/json" class="hidden" /></label>
+        <button id="exportJsonBtn" type="button" class="btn !py-1.5">Exporter les tâches</button>
+        <label class="btn cursor-pointer !py-1.5">Importer les tâches<input id="importJsonInput" type="file" accept="application/json" class="hidden" /></label>
       </div>
     </div>
   </div>
@@ -984,28 +986,54 @@
       scheduleCloudSave(250); resetTaskForm(); refreshManager();
     });
 
-    $('exportJsonBtn').addEventListener('click', () => {
-      if (!requireAuth()) return;
-      const url = URL.createObjectURL(new Blob([JSON.stringify({ tasks: state.tasks, categories: state.cats, categoryColors: state.catColors, logs: state.logs }, null, 2)], { type: 'application/json' }));
-      const a = document.createElement('a'); a.href = url; a.download = `habitudes-${state.year}.json`; a.click(); URL.revokeObjectURL(url);
-      toast('Export JSON téléchargé');
-    });
-    $('importJsonInput').addEventListener('change', (e) => {
+    const downloadJson = (data, name) => {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a'); a.href = url; a.download = `${name}-${todayKey()}.json`; a.click(); URL.revokeObjectURL(url);
+    };
+    const onJsonFile = (inputId, handle) => $(inputId).addEventListener('change', (e) => {
       if (!requireAuth()) { e.target.value = ''; return; }
       const file = e.target.files?.[0]; if (!file) return;
       const r = new FileReader();
       r.onload = () => {
-        try {
-          const p = JSON.parse(String(r.result));
-          if (!Array.isArray(p.tasks) || typeof p.logs !== 'object') return toast('Format JSON invalide');
-          state.tasks = p.tasks; state.logs = p.logs;
-          state.cats = Array.isArray(p.categories) ? p.categories : [...state.cats];
-          if (p.categoryColors && typeof p.categoryColors === 'object') state.catColors = p.categoryColors;
-          state.tasks.forEach((t) => { if (!state.cats.includes(t.category)) state.cats.push(t.category); });
-          scheduleCloudSave(100); refreshManager(); toast('Données importées');
-        } catch { toast('Erreur de lecture JSON'); }
+        try { handle(JSON.parse(String(r.result))); }
+        catch { toast('Erreur de lecture JSON'); }
       };
       r.readAsText(file); e.target.value = '';
+    });
+
+    // Tâches et catégories uniquement (aucune journée)
+    $('exportJsonBtn').addEventListener('click', () => {
+      if (!requireAuth()) return;
+      downloadJson({ tasks: state.tasks, categories: state.cats, categoryColors: state.catColors }, 'habitudes-taches');
+      toast('Tâches et catégories exportées');
+    });
+    onJsonFile('importJsonInput', (p) => {
+      if (!Array.isArray(p.tasks)) return toast('Ce fichier ne contient pas de tâches');
+      state.tasks = p.tasks;
+      state.cats = Array.isArray(p.categories) ? p.categories : [...state.cats];
+      if (p.categoryColors && typeof p.categoryColors === 'object') state.catColors = p.categoryColors;
+      state.tasks.forEach((t) => { if (!state.cats.includes(t.category)) state.cats.push(t.category); });
+      syncTodayOnTaskChange();
+      scheduleCloudSave(100); refreshManager(); toast('Tâches et catégories importées');
+    });
+
+    // Journées (logs) uniquement
+    $('exportLogsBtn').addEventListener('click', () => {
+      if (!requireAuth()) return;
+      downloadJson({ logs: state.logs }, 'habitudes-journees');
+      toast('Journées exportées');
+    });
+    onJsonFile('importLogsInput', (p) => {
+      const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+      const entries = isObj(p.logs) ? Object.entries(p.logs).filter(([k, v]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && isObj(v)) : [];
+      if (!entries.length) return toast('Ce fichier ne contient aucune journée');
+      const replaced = entries.filter(([k]) => state.logs[k]).length;
+      if (replaced && !confirm(`${replaced} journée(s) déjà enregistrée(s) seront remplacées. Continuer ?`)) return;
+      entries.forEach(([k, v]) => {
+        state.logs[k] = { completed: [], note: '', excludedTaskIds: [], removedTasks: [], touched: false, ...v };
+      });
+      scheduleCloudSave(100); render(); if (state.selected) renderDrawer();
+      toast(`${entries.length} journée(s) importée(s)`);
     });
 
     document.addEventListener('keydown', (e) => {
